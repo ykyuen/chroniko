@@ -5,6 +5,10 @@ This page covers everything Chroniko exports: the `Chroniko` class, its options 
 > [!NOTE]
 > New features by version:
 >
+> - **0.9.0**
+>   - The [`categoryOrder`](#options) option, and a [legend order](#legend-order) that no longer changes as events are added or removed.
+>   - The [`languages`](#languages) export.
+>   - The [time zone](#time-zones) menu and button show each zone's offset in the middle of the view, not now.
 > - **0.8.0**
 >   - IANA [time zones](#time-zones), such as `'Asia/Tokyo'`, in `timeZone`, `timeZones`, [`setTimeZone`](#settimezonetimezone), [`setState`](#setstatestate) and `ck-tz`.
 >   - A toolbar menu for three or more `timeZones`, and the `timeZone` UI string, its label.
@@ -46,6 +50,7 @@ This page covers everything Chroniko exports: the `Chroniko` class, its options 
   - [Lifecycle](#lifecycle): [`destroy`](#destroy)
 - [Callbacks](#callbacks)
 - [Date helpers](#date-helpers): [`parseDate`](#parsedateinput), [`parseTime`](#parsetimeinput), [`formatDate`](#formatdatedate-language), [`formatYear`](#formatyearyear-language), [`formatDuration`](#formatdurationstart-end-language)
+- [Languages](#languages)
 - [URL hash format](#url-hash-format)
 - [CSS custom properties](#css-custom-properties)
 - [Errors](#errors)
@@ -56,15 +61,15 @@ Chroniko is an ES module. Load the stylesheet as well as the script.
 
 ```js
 // From npm, with a bundler
-import { Chroniko, parseDate, parseTime, formatDate, formatYear, formatDuration } from 'chroniko';
+import { Chroniko, parseDate, parseTime, formatDate, formatYear, formatDuration, languages } from 'chroniko';
 import 'chroniko/chroniko.css';
 ```
 
 ```html
 <!-- From a CDN, without installing anything -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chroniko@0.8.0/dist/chroniko.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chroniko@0.9.0/dist/chroniko.min.css">
 <script type="module">
-  import { Chroniko } from 'https://cdn.jsdelivr.net/npm/chroniko@0.8.0/dist/chroniko.min.js';
+  import { Chroniko } from 'https://cdn.jsdelivr.net/npm/chroniko@0.9.0/dist/chroniko.min.js';
 </script>
 ```
 
@@ -133,10 +138,21 @@ Every option is optional.
 | `split`             | `number`             | `0.6`   | With `storyPosition: 'right'`, the timeline's share of the width. Must be between 0 and 1, not including either. |
 | `dimToggle`         | `boolean`            | `true`  | Show the **◐** toolbar button, which dims unselected events while any are selected. It starts switched on. |
 | `textSizeToggle`    | `boolean`            | `false` | Show the **Aa** toolbar button, which makes the labels, the story and the toolbar text larger. |
-| `language`          | `string`             | `'en'`  | UI language: `en`, `zh-Hant`, `zh-Hans`, `yue`, `ja`, `ko`, `fr`, `de`, `it`, `es`, `pt`, `pl` or `nl`. It can't be changed after construction. |
+| `language`          | `string`             | `'en'`  | UI language: `en`, `zh-Hant`, `zh-Hans`, `yue`, `ja`, `ko`, `fr`, `de`, `it`, `es`, `pt`, `pl` or `nl`, as listed in [`languages`](#languages). It can't be changed after construction. |
 | `uiText`            | `object`             | —       | Replaces individual UI strings of the chosen language, e.g. `{ fit: 'Show all' }`. The keys are listed in [`src/locales/en.js`](../src/locales/en.js). |
 | `categoryLabels`    | `object`             | `{}`    | Category → text shown in the legend and on cards. The category name itself stays the key. |
+| `categoryOrder`     | `string[]`           | —       | Categories listed first in the legend, in this order, e.g. `['micro', 'minor', 'light']`. A listed category without events is left out until it has one. See [Legend order](#legend-order). *Since 0.9.0.* |
 | `tagLabels`         | `object`             | `{}`    | Tag → text shown in the tag bar and on cards. The tag bar is sorted by these labels. |
+
+### Legend order
+
+The legend lists the `categoryOrder` categories first, in that order, then the others in order of their first event in time. *Since 0.9.0*, a category then keeps its place:
+
+- [`setEvents`](#seteventsevents) and the `events` option work the order out from the events' times.
+- A category that [`addEvents`](#addeventsevents) or [`updateEvent`](#updateeventid-patch) brings in goes after those already shown, even if its event is earlier.
+- Removing events, by [`removeEvents`](#removeeventsids) or [retention](#retention), never moves the other categories. A category whose events were all removed gets its old place back when it returns.
+
+So a live legend doesn't reshuffle under the pointer. Before 0.9.0, the legend was always in order of each category's first event in time.
 
 ## Event object
 
@@ -216,11 +232,11 @@ On the clock scale, times are shown in one zone at a time:
 | --------- | -------- | ---------- | ------------ |
 | `'local'` | The viewer's own time zone, with its daylight saving changes. | e.g. `GMT+8`, `GMT-4`, `GMT+5:30` | "Local time" (the `localTime` UI string) |
 | `'UTC'`   | Coordinated Universal Time, the same for every viewer. | `UTC` | "UTC" |
-| An IANA name, e.g. `'Asia/Tokyo'` (*since 0.8.0*) | That zone, with its daylight saving changes, wherever the viewer is. | e.g. `GMT+9`, or `GMT-4 – GMT-5` for a view across a change | Intl's name and the offset now, e.g. "Japan Standard Time (GMT+9)" |
+| An IANA name, e.g. `'Asia/Tokyo'` (*since 0.8.0*) | That zone, with its daylight saving changes, wherever the viewer is. | e.g. `GMT+9`, or `GMT-4 – GMT-5` for a view across a change | Intl's name and the offset in the middle of the view, e.g. "Japan Standard Time (GMT+9)" |
 
 - Set the zone with the `timeZone` option or [`setTimeZone()`](#settimezonetimezone). With two `timeZones`, a toolbar button shows the zone in use and switches to the other one. With three or more, a menu (`<select class="ck-zone-toggle ck-zone-select">`) lists them, labelled by the `timeZone` UI string. A zone in use that isn't listed has an option of its own while it's in use; an alias of a listed zone selects that zone.
 - IANA names are checked with `Intl.DateTimeFormat`, so a name it doesn't recognise throws. An alias (`'US/Eastern'`) keeps the name given, with Intl's capitalisation if it only differs in case (`'asia/tokyo'` becomes `'Asia/Tokyo'`); that name is what `getTimeZone()`, `getState()`, `ck-tz` and `onTimeZoneChange` give. Names Intl reads as UTC (`'Etc/UTC'`, `'GMT'`) are `'UTC'`.
-- An IANA zone's toolbar text is Intl's generic name in the timeline's `language`, the same all year, with the offset when the control was last updated (at construction and on each zone change). Zones in the list with the same name also get their city, e.g. "Eastern Time, Toronto (GMT-5)"; a zone Intl has no name for, such as `'Etc/GMT+9'`, shows only its offset.
+- An IANA zone's toolbar text is Intl's generic name in the timeline's `language`, the same all year, with the zone's offset in the middle of the view, so a view of July shows "Eastern Time (GMT-4)" even in November, as the axis does. The control is updated when the middle of the view crosses a daylight saving change, and on each zone change. The name is the one Intl gives today, since its names for the past can differ. *Before 0.9.0*, the offset was the one in force when the control was last updated. Zones in the list with the same name also get their city, e.g. "Eastern Time, Toronto (GMT-5)"; a zone Intl has no name for, such as `'Etc/GMT+9'`, shows only its offset.
 - Changing the zone moves no event and keeps the view. Only the axis, the story and the tooltips change.
 - A string without `Z` or an offset is read in the zone in use when it's added (by the `events` option, `setEvents`, `addEvents`, or an `updateEvent` patch that contains that date), and keeps that instant when the zone changes. For example, `"2026-11-04"` added in local time in Hong Kong stays at 16:00 UTC on 3 November, and so starts at that time after switching to UTC. A date-only value shown in a zone other than the one it was read in gets its time in tooltips and the story, e.g. "3 Nov 2026, 16:00", and a date-only `end` shows the instant the range stops, e.g. "4 Nov 2026, 16:00". `start`, `end`, `zoomTo` and `setState` read such strings in the zone in use too.
 - The exported [date helpers](#date-helpers) always use local time.
@@ -309,7 +325,7 @@ Replaces every event.
 
 - Selected events that are still in the new list stay selected. Selected events that are no longer there are dropped from the selection. If that changes the selection, `onSelectionChange` is called.
 - The view doesn't move. Call [`fit()`](#fit) afterwards to show all the new events.
-- Each category keeps its palette color.
+- Each category keeps its palette color. The legend is ordered by the new events' times; see [Legend order](#legend-order).
 
 #### `addEvents(events)`
 
@@ -331,6 +347,7 @@ timeline.reveal(id);
 - The view and the selection don't change.
 - Events that start later than all existing events go into the rows already shown, so nothing moves. An earlier event makes the timeline rearrange its rows.
 - Added events [flash](#new-events) once.
+- A new category goes last in the legend; see [Legend order](#legend-order).
 
 #### `updateEvent(id, patch)`
 
@@ -367,7 +384,7 @@ Removes one event or several. *Since 0.4.0.*
 **Returns:** `undefined`.
 
 - Removed events are dropped from the selection. If that changes the selection, `onSelectionChange` is called.
-- The view doesn't change. The timeline may rearrange its rows.
+- The view doesn't change. The timeline may rearrange its rows, but the legend keeps its order; see [Legend order](#legend-order).
 
 > [!TIP]
 > `addEvents`, `updateEvent` and `removeEvents` don't redraw everything straight away. The legend, tag bar and story are redrawn once per animation frame, however many calls you make, so adding many events one at a time is cheap.
@@ -632,6 +649,19 @@ formatDuration(parseDate(-27), parseDate(14));                    // "40 years"
 formatDuration(parseTime('2026-11-04T09:02:30'), parseTime('2026-11-04T09:14:05')); // "11 minutes, 35 seconds"
 ```
 
+## Languages
+
+#### `languages`
+
+The codes the [`language`](#options) option takes, as a frozen array: `['en', 'zh-Hant', 'zh-Hans', 'yue', 'ja', 'ko', 'fr', 'de', 'it', 'es', 'pt', 'pl', 'nl']`. *Since 0.9.0.*
+
+An unknown `language` throws, since in code it's a mistake. Check a language that comes from outside the code, such as a `?lang=` parameter or a saved setting, before passing it:
+
+```js
+const lang = new URLSearchParams(location.search).get('lang');
+new Chroniko('#timeline', { events, language: languages.includes(lang) ? lang : 'en' });
+```
+
 ## URL hash format
 
 With `syncUrl: true`, the state is kept in the URL hash like this:
@@ -678,7 +708,7 @@ Every error is an `Error` whose message starts with `Chroniko:`. Any method that
 
 | Thrown by | When |
 | --------- | ---- |
-| Constructor | The container isn't found; `timeScale` isn't `'historical'` or `'clock'`; `timeZone` or `timeZones` is given with the historical scale; `timeZone` isn't `'local'`, `'UTC'` or a zone Intl knows; `timeZones` isn't an array of two or more of those, or lists one zone twice, also by two names (`'US/Eastern'` and `'America/New_York'`); `storyPosition` isn't `'below'` or `'right'`; `split` isn't between 0 and 1; `language` is unknown; `follow` or `retain` is given with the historical scale; `retain` isn't a positive number; `maxEvents` isn't a positive whole number; `source` isn't a function. |
+| Constructor | The container isn't found; `timeScale` isn't `'historical'` or `'clock'`; `timeZone` or `timeZones` is given with the historical scale; `timeZone` isn't `'local'`, `'UTC'` or a zone Intl knows; `timeZones` isn't an array of two or more of those, or lists one zone twice, also by two names (`'US/Eastern'` and `'America/New_York'`); `storyPosition` isn't `'below'` or `'right'`; `split` isn't between 0 and 1; `language` is unknown; `categoryOrder` isn't an array of strings; `follow` or `retain` is given with the historical scale; `retain` isn't a positive number; `maxEvents` isn't a positive whole number; `source` isn't a function. |
 | `setTimeZone`, `setState` | On the historical scale; the zone isn't `'local'`, `'UTC'` or a zone Intl knows. |
 | `follow` | On the historical scale. |
 | `setState` | `following` is given on the historical scale, or isn't `true` or `false`. |

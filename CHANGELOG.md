@@ -4,6 +4,8 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-24
+
 ### Added
 
 - A `categoryOrder` option: categories listed first in the legend, in this order, e.g. severities or magnitudes. The others follow by first appearance.
@@ -189,7 +191,8 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 - Initial release.
 
-[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.8.0...HEAD
+[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.9.0...HEAD
+[0.9.0]: https://github.com/ykyuen/chroniko/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/ykyuen/chroniko/compare/0.7.1...0.8.0
 [0.7.1]: https://github.com/ykyuen/chroniko/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/ykyuen/chroniko/compare/0.6.2...0.7.0
