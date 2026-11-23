@@ -286,6 +286,8 @@ export class Chroniko {
       this._readHash();
       clearTimeout(this._hashTimer); // loading the page shouldn't rewrite its URL
     }
+    // Once the view is known, since the menu's offsets are the view's.
+    this._syncZoneToggle();
     // Last, so what the source adds first lands on the view the page opens on.
     if (this.options.source) this._startSource(this.options.source);
     this._building = false;
@@ -787,7 +789,6 @@ export class Chroniko {
     this.hintEl.innerHTML = m.hint(esc(ctrl));
     this.zoneToggleEl = this.root.querySelector('.ck-zone-toggle');
     this.liveEl = this.root.querySelector('.ck-live');
-    this._syncZoneToggle();
   }
 
   _showHint() {
@@ -1074,23 +1075,47 @@ export class Chroniko {
   // The zones the toolbar offers, with the text each is shown by: those in
   // timeZones, then the zone in use if it isn't one of them (set through
   // setTimeZone or the URL). IANA zones go by Intl's name in the timeline's
-  // language and their offset now, e.g. "Japan Standard Time (GMT+9)"; two
-  // with the same name also get their place ("Eastern Time, Toronto (GMT-4)").
-  _zoneChoices() {
-    const zones = [...this._zones];
-    if (!zones.some((z) => sameZone(z, this.scale.zone))) zones.push(this.scale.zone);
+  // language and their offset in the middle of the view, e.g. "Japan
+  // Standard Time (GMT+9)"; two with the same name also get their place
+  // ("Eastern Time, Toronto (GMT-4)"). The name is the same all year, so a
+  // view of July 1969 in November says "Eastern Time (GMT-4)", as the axis
+  // does. One offset, not the axis's range across a DST change, to keep the
+  // menu narrow. The name is today's: Intl's names for the past can differ
+  // ("New York Time" before 1970), and the menu shouldn't change with them.
+  _zoneChoices(at = this._zoneInstant()) {
+    const zones = this._zoneList();
     const now = Date.now();
     const names = zones.map((zone) => zone.displayName?.(this.options.language, now));
     return zones.map((zone, i) => {
       if (zone.name === 'local') return { zone, text: this.m.localTime };
       if (!zone.id) return { zone, text: zone.name }; // UTC
-      const offset = zone.offsetLabel(now);
+      const offset = zone.offsetLabel(at);
       const name = names[i];
       if (!name) return { zone, text: offset };
       const place = zone.name.split('/').pop().replaceAll('_', ' ');
       const shared = names.filter((n) => n === name).length > 1;
       return { zone, text: shared ? `${name}, ${place} (${offset})` : `${name} (${offset})` };
     });
+  }
+
+  _zoneList() {
+    const zones = [...this._zones];
+    if (!zones.some((z) => sameZone(z, this.scale.zone))) zones.push(this.scale.zone);
+    return zones;
+  }
+
+  _zoneInstant() {
+    return (this.start + this.end) / 2;
+  }
+
+  // What the control's text depends on besides the language: the zone in
+  // use and each zone's offset at an instant. Offsets are cached by the
+  // zones, so this is cheap enough to check on every render; the control is
+  // rewritten only when it changes, which while panning or following is when
+  // the middle of the view crosses a DST change. Rewriting the <select>
+  // closes it if it's open, so it mustn't happen every frame.
+  _zoneKey(at) {
+    return [this.scale.zone.name, ...this._zoneList().map((zone) => zone.offsetLabel(at))].join(' ');
   }
 
   // The toolbar control shows the zone in use: a toggle button for two zones,
@@ -1101,7 +1126,9 @@ export class Chroniko {
   _syncZoneToggle() {
     const el = this.zoneToggleEl;
     if (!el) return;
-    const choices = this._zoneChoices();
+    const at = this._zoneInstant();
+    this._zoneKeyShown = this._zoneKey(at);
+    const choices = this._zoneChoices(at);
     const textOf = (zone) => choices.find((c) => sameZone(c.zone, zone)).text;
     const current = textOf(this.scale.zone);
     if (this._zones.length === 2) {
@@ -1653,6 +1680,8 @@ export class Chroniko {
     const zone = this.scale.zoneLabel?.(this.start, this.end) ?? '';
     if (this.zoneEl.textContent !== zone) this.zoneEl.textContent = zone;
     if (this.zoneEl.hidden !== !zone) this.zoneEl.hidden = !zone;
+    // The zone control's offsets follow the view too; see _zoneKey.
+    if (this.zoneToggleEl && this._zoneKey(this._zoneInstant()) !== this._zoneKeyShown) this._syncZoneToggle();
   }
 
   // Each event on screen keeps one button, found by its id, from render to

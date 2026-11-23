@@ -591,10 +591,46 @@ describe('the time zone menu', () => {
     assert.equal(timeline.zoneToggleEl.value, 'America/New_York');
   });
 
-  test('zones with the same name also get their place, and the offset in force now', (t) => {
-    at(t, '2026-07-15T12:00:00Z');
+  test('zones with the same name also get their place', () => {
     const timeline = clock({ timeZone: 'America/New_York', timeZones: ['America/New_York', 'America/Toronto', 'Etc/GMT+9'] });
-    assert.deepEqual(options(timeline).map(([, text]) => text), ['Eastern Time, New York (GMT-4)', 'Eastern Time, Toronto (GMT-4)', 'GMT-9']);
+    assert.deepEqual(options(timeline).map(([, text]) => text), ['Eastern Time, New York (GMT-5)', 'Eastern Time, Toronto (GMT-5)', 'GMT-9']);
+  });
+
+  // The events are in November (GMT-5 in New York); now is pinned in July
+  // (GMT-4), so the two can't be confused.
+  test('offsets are the ones in the middle of the view, not now', (t) => {
+    at(t, '2026-07-15T12:00:00Z');
+    const timeline = clock({ timeZones: ['local', 'America/New_York', 'America/Chicago'] });
+    assert.deepEqual(options(timeline).map(([, text]) => text), ['Local time', 'Eastern Time (GMT-5)', 'Central Time (GMT-6)']);
+  });
+
+  test('offsets for a past period match the axis', () => {
+    const timeline = clock({ timeZone: 'America/New_York', timeZones: ['America/New_York', 'America/Chicago', 'UTC'] });
+    timeline.zoomTo(utc('1969-07-20T12:00Z'), utc('1969-07-21T12:00Z')); // Apollo 11
+    dom.frame();
+    assert.equal(timeline.zoneEl.textContent, 'GMT-4');
+    assert.deepEqual(options(timeline).map(([, text]) => text), ['Eastern Time (GMT-4)', 'Central Time (GMT-5)', 'UTC']);
+  });
+
+  test('offsets change when the middle of the view crosses a DST change, and only then', () => {
+    const timeline = clock({ timeZone: 'America/New_York', timeZones: ['America/New_York', 'America/Chicago', 'UTC'] });
+    // New York's clocks go back at 06:00Z on 1 November 2026.
+    timeline.zoomTo(utc('2026-10-31T18:00Z'), utc('2026-11-01T02:00Z'));
+    dom.frame();
+    assert.deepEqual(options(timeline).map(([, text]) => text), ['Eastern Time (GMT-4)', 'Central Time (GMT-5)', 'UTC']);
+    // Panning without crossing it doesn't rewrite the menu, which would
+    // close it if open.
+    const menu = timeline.zoneToggleEl.innerHTML;
+    timeline.zoneToggleEl.innerHTML = 'untouched';
+    timeline.zoomTo(utc('2026-10-31T20:00Z'), utc('2026-11-01T04:00Z'));
+    dom.frame();
+    assert.equal(timeline.zoneToggleEl.innerHTML, 'untouched');
+    timeline.zoneToggleEl.innerHTML = menu;
+    // The middle at 08:00Z is past New York's change, and Chicago's at 07:00Z.
+    timeline.zoomTo(utc('2026-11-01T04:00Z'), utc('2026-11-01T12:00Z'));
+    dom.frame();
+    assert.deepEqual(options(timeline).map(([, text]) => text), ['Eastern Time (GMT-5)', 'Central Time (GMT-6)', 'UTC']);
+    assert.equal(timeline.zoneToggleEl.value, 'America/New_York');
   });
 
   test('is translated, and uiText can replace its label', () => {
@@ -610,5 +646,13 @@ describe('the time zone menu', () => {
     assert.equal(timeline.zoneToggleEl.getAttribute('aria-label'), 'Local time (time zone). Switch to Japan Standard Time (GMT+9)');
     clickToggle(timeline);
     assert.equal(timeline.zoneToggleEl.textContent, 'Japan Standard Time (GMT+9)');
+  });
+
+  test('the two-zone toggle takes its offsets from the view too', () => {
+    const timeline = clock({ timeZones: ['local', 'America/New_York'] });
+    assert.equal(timeline.zoneToggleEl.getAttribute('aria-label'), 'Local time (time zone). Switch to Eastern Time (GMT-5)');
+    timeline.zoomTo(utc('1969-07-20T12:00Z'), utc('1969-07-21T12:00Z'));
+    dom.frame();
+    assert.equal(timeline.zoneToggleEl.getAttribute('aria-label'), 'Local time (time zone). Switch to Eastern Time (GMT-4)');
   });
 });
