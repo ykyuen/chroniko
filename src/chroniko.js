@@ -202,6 +202,7 @@ export class Chroniko {
    *                                    'fr', 'de', 'it', 'es', 'pt', 'pl' or 'nl'.
    * @param {object} [options.uiText] Overrides for individual UI strings; see src/locales/en.js for the keys.
    * @param {object} [options.categoryLabels] Category → text shown in the legend and on cards.
+   * @param {string[]} [options.categoryOrder] Categories listed first in the legend, in this order.
    * @param {object} [options.tagLabels] Tag → text shown in the tag bar and on cards.
    */
   constructor(container, options = {}) {
@@ -239,6 +240,10 @@ export class Chroniko {
     if (maxEvents != null && !(Number.isInteger(maxEvents) && maxEvents > 0)) {
       throw new Error(`Chroniko: maxEvents must be a positive whole number, got ${JSON.stringify(maxEvents)}`);
     }
+    const { categoryOrder } = this.options;
+    if (categoryOrder != null && !(Array.isArray(categoryOrder) && categoryOrder.every((c) => typeof c === 'string'))) {
+      throw new Error(`Chroniko: categoryOrder must be an array of category names, got ${JSON.stringify(categoryOrder)}`);
+    }
     if (this.options.source != null && typeof this.options.source !== 'function') {
       throw new Error(`Chroniko: source must be a function, got ${typeof this.options.source}`);
     }
@@ -271,6 +276,7 @@ export class Chroniko {
     this.hidden = new Set();
     this.selected = new Set();
     this.colorOf = new Map();
+    this._categoryRank = new Map(); // category → its place in the legend; see _rankCategories
     this._paletteNext = 0;
     this._nextIndex = 0;
     this.start = 0;
@@ -340,6 +346,8 @@ export class Chroniko {
     this._checkIds(items);
     this.items = items;
     this._nextIndex = events.length;
+    this._categoryRank.clear();
+    this._rankCategories(items);
     this._assignColors(items);
     this._itemsChanged();
     this._measureLabels();
@@ -384,6 +392,7 @@ export class Chroniko {
     // anything earlier needs the whole layout redone.
     const appended = !this.items.length || !added.length || added[0].from >= this.items.at(-1).from;
     for (const it of added) this._insert(it);
+    this._rankCategories(added);
     this._assignColors(added);
     this._itemsChanged();
     this._measureLabels(added);
@@ -417,6 +426,7 @@ export class Chroniko {
     const item = this._toItem({ ...old.event, ...patch }, id, kept);
     this.items.splice(index, 1);
     this._insert(item);
+    this._rankCategories([item]);
     this._assignColors([item]);
     this._itemsChanged();
     this._measureLabels([item]);
@@ -1369,6 +1379,28 @@ export class Chroniko {
     this.items.splice(lo, 0, item);
   }
 
+  // The legend lists categoryOrder's categories first, then the others in
+  // order of first appearance. setEvents starts that order afresh from the
+  // events' times; after that a category keeps its place, so one added later
+  // goes after those already shown, even if its event is earlier, and a
+  // live legend doesn't reshuffle as retain drops the earliest events. A
+  // category whose events are all removed keeps its place for when it
+  // comes back. items are in time order.
+  _rankCategories(items) {
+    for (const { category } of items) {
+      if (category && !this._categoryRank.has(category)) this._categoryRank.set(category, this._categoryRank.size);
+    }
+  }
+
+  _orderCategories(categories) {
+    const order = this.options.categoryOrder ?? [];
+    const place = (c) => {
+      const i = order.indexOf(c);
+      return i < 0 ? order.length + this._categoryRank.get(c) : i;
+    };
+    return categories.sort((a, b) => place(a) - place(b));
+  }
+
   // A category keeps its color once it has one, so adding or replacing events
   // never recolors those already shown. Categories without a configured color
   // take palette colors not used in options.colors.
@@ -1384,11 +1416,11 @@ export class Chroniko {
     }
   }
 
-  // What is derived from the whole event list: the legend's categories (in
-  // order of first appearance), the data span behind the default maxSpan,
-  // and the running events, which change as time passes.
+  // What is derived from the whole event list: the legend's categories (see
+  // _rankCategories), the data span behind the default maxSpan, and the
+  // running events, which change as time passes.
   _itemsChanged() {
-    this.categories = [...new Set(this.items.map((it) => it.category).filter(Boolean))];
+    this.categories = this._orderCategories([...new Set(this.items.map((it) => it.category).filter(Boolean))]);
     const [min, max] = this._extent();
     this._dataSpan = max - min;
     this._running = this.items.filter((it) => it.running);

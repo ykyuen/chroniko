@@ -46,6 +46,16 @@ const laneOf = (timeline, id) => timeline.items.find((it) => it.id === id).lane;
 const point = (id, ago) => ({ id, title: id, start: NOW - ago });
 
 describe('maxEvents', () => {
+  // A live legend doesn't reshuffle as the earliest events go.
+  test('dropping the earliest events keeps the legend order', () => {
+    const at = (id, ago, category) => ({ ...point(id, ago), category });
+    const timeline = clock([at('a', 40 * MINUTE, 'minor'), at('b', 30 * MINUTE, 'light'), at('c', 20 * MINUTE, 'minor')], { maxEvents: 3 });
+    assert.deepEqual(timeline.categories, ['minor', 'light']);
+    timeline.addEvents(at('d', 10 * MINUTE, 'strong')); // drops a, so light's first event is now earlier than minor's
+    assert.deepEqual(timeline.items.map((it) => it.id), ['b', 'c', 'd']);
+    assert.deepEqual(timeline.categories, ['minor', 'light', 'strong']);
+  });
+
   test('keeps the events that start last, from setEvents', () => {
     const timeline = clock([point('a', 40 * MINUTE), point('b', 30 * MINUTE), point('c', 20 * MINUTE), point('d', 10 * MINUTE)], {
       maxEvents: 2,

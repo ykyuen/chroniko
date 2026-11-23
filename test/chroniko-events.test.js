@@ -279,6 +279,59 @@ describe('removeEvents', () => {
   });
 });
 
+// The categories' order in this.categories, which the legend draws.
+describe('legend order', () => {
+  const legend = (timeline) => [...timeline.legendEl.innerHTML.matchAll(/data-category="([^"]*)"/g)].map((m) => m[1]);
+
+  test('follows the first event of each category in time', () => {
+    const timeline = make();
+    assert.deepEqual(timeline.categories, ['war', 'disease', 'science']);
+    dom.frame();
+    assert.deepEqual(legend(timeline), ['war', 'disease', 'science']);
+  });
+
+  test('categoryOrder comes first, then the rest by first appearance', () => {
+    const timeline = make({ categoryOrder: ['science', 'missing', 'war'] });
+    assert.deepEqual(timeline.categories, ['science', 'war', 'disease']);
+    // A listed category without events gets its place once it has one.
+    timeline.addEvents({ title: 'M', start: 1500, category: 'missing' });
+    assert.deepEqual(timeline.categories, ['science', 'missing', 'war', 'disease']);
+  });
+
+  test('a category added later goes last, even if its event is earlier', () => {
+    const timeline = make();
+    timeline.addEvents({ title: 'Magna Carta', start: 1215, category: 'law' });
+    assert.deepEqual(timeline.categories, ['war', 'disease', 'science', 'law']);
+    timeline.updateEvent('hyw', { category: 'art' });
+    assert.deepEqual(timeline.categories, ['war', 'disease', 'science', 'law', 'art']);
+  });
+
+  test('removing events keeps the others in place, and a category comes back to its place', () => {
+    const timeline = make();
+    timeline.removeEvents(['hyw', 'war-0']); // the war events, the earliest
+    assert.deepEqual(timeline.categories, ['disease', 'science']);
+    timeline.removeEvents('plague');
+    timeline.addEvents([
+      { title: 'Plague again', start: 1500, category: 'disease' },
+      { title: 'War again', start: 1510, category: 'war' },
+    ]);
+    assert.deepEqual(timeline.categories, ['war', 'disease', 'science']);
+  });
+
+  test('setEvents starts again from the events\' times', () => {
+    const timeline = make();
+    timeline.addEvents({ title: 'Magna Carta', start: 1215, category: 'law' });
+    timeline.setEvents([...events(), { title: 'Magna Carta', start: 1215, category: 'law' }]);
+    assert.deepEqual(timeline.categories, ['law', 'war', 'disease', 'science']);
+  });
+
+  test('categoryOrder must be an array of names', () => {
+    for (const bad of ['war', [1], { war: 0 }]) {
+      assert.throws(() => make({ categoryOrder: bad }), /categoryOrder must be an array of category names, got/);
+    }
+  });
+});
+
 describe('colors', () => {
   const PALETTE = ['#4e79a7', '#e15759', '#59a14f', '#f28e2b'];
 

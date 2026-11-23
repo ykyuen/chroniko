@@ -6,7 +6,12 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ### Added
 
+- A `categoryOrder` option: categories listed first in the legend, in this order, e.g. severities or magnitudes. The others follow by first appearance.
 - `languages` is exported: the codes the `language` option takes, as a frozen array, e.g. to check a `?lang=` parameter before passing it, since an unknown code throws, or to build a language menu.
+
+### Changed
+
+- The legend no longer reshuffles as events are added or removed. After `setEvents`, a category keeps its place: one brought in by `addEvents` or `updateEvent` goes after those already shown, even if its event is earlier, and dropping the earliest events (`removeEvents`, `retain`, `maxEvents`) no longer moves the others. `setEvents` still orders the legend by the categories' first events in time, so static timelines are unchanged.
 
 ### Fixed
 

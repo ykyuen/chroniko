@@ -114,6 +114,7 @@ Ids must be unique. If two events end up with the same id, whether given or gene
 | `language`          | `string`             | no       | `'en'`  | Language of the timeline's own text and dates. See [Languages](#languages). An unknown code throws. |
 | `uiText`            | `object`             | no       | N/A     | Replaces individual UI strings of the chosen language. See [Languages](#languages). |
 | `categoryLabels`    | `object`             | no       | `{}`    | Category → text shown in the legend and on cards, e.g. `{ war: '戰爭' }`. Categories without a label show their name. |
+| `categoryOrder`     | `string[]`           | no       | N/A     | Categories listed first in the legend, in this order, e.g. `['micro', 'minor', 'light']`. The others follow by first appearance. See [Updating events](#updating-events). |
 | `tagLabels`         | `object`             | no       | `{}`    | Tag → text shown in the tag bar and on cards, e.g. `{ Egypt: '埃及' }`. The tag bar is sorted by these labels. Tags without a label show their name. |
 
 ### Methods
@@ -141,6 +142,7 @@ timeline.removeEvents(id);
 - `removeEvents(ids)` takes one id or an array; unknown ids are ignored. Removed events leave the selection, and `onSelectionChange` is called if the selection changed.
 - The view doesn't move, and selected events stay selected. Call `fit()` to show everything again.
 - Events added later than all others keep the lanes of those already shown. So does an update that keeps the event's start and takes no more room than before, such as closing a [running event](#running-events) or shortening a title. An earlier event, any other update, or a removal rearranges the lanes.
+- **Legend order:** the legend lists the `categoryOrder` categories first, then the others in order of their first event in time. After `setEvents`, a category keeps its place: one that `addEvents` or `updateEvent` brings in goes after those already shown, even if its event is earlier, and removing events, or [`retain`](#retention) dropping them, never moves the others. So a live legend doesn't reshuffle under the pointer. `setEvents` works the order out again from the events' times. For categories with a natural order, such as severities or magnitudes, list them in `categoryOrder`.
 - The legend, tag bar and story are redrawn once per animation frame, however many calls were made in it, so adding events one at a time is cheap.
 
 ### Historical time scale
