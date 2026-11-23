@@ -413,6 +413,7 @@ new Chroniko('#timeline', { events, language: 'zh-Hant' });
 - **Tag names are keys too.** They decide which events share a tag, so keep them the same in every language and translate them with `tagLabels`: `{ tags: ['Egypt'] }` plus `tagLabels: { Egypt: 'Ägypten' }`.
 - The component's root gets the `lang` attribute, so screen readers use the right pronunciation and browsers use the right Chinese, Japanese or Korean character forms.
 - `uiText` replaces individual strings, e.g. `uiText: { fit: 'Show all' }`. The keys, and what each function receives, are listed in [`src/locales/en.js`](src/locales/en.js). Keys you leave out keep the language's text.
+- **`languages`** is exported: the codes above, as a frozen array. An unknown `language` throws, since in code it's a mistake; for a language from outside the code, such as a `?lang=` parameter or a saved setting, check it first: `language: languages.includes(lang) ? lang : 'en'`. It can also build a language menu.
 - To add a language, copy `src/locales/en.js`, translate it, and register it in `src/locales/index.js`.
 
 ### Colors

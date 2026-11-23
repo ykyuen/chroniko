@@ -45,7 +45,7 @@
     </main>
 
     <script type="module">
-      import { Chroniko } from '../src/chroniko.js';
+      import { Chroniko, languages } from '../src/chroniko.js';
 
       // Local times on 4 November 2026. The last two use an offset and a Z,
       // so they are exact instants, shown in your own time zone.
@@ -77,7 +77,8 @@
       ];
 
       const params = new URLSearchParams(location.search);
-      const language = params.get('lang') ?? 'en';
+      // An unknown ?lang= falls back to English rather than leaving the page blank.
+      const language = languages.includes(params.get('lang')) ? params.get('lang') : 'en';
       const langSelect = document.querySelector('#lang');
       langSelect.value = language;
       langSelect.addEventListener('change', () => {

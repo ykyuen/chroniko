@@ -4,6 +4,10 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ## [Unreleased]
 
+### Added
+
+- `languages` is exported: the codes the `language` option takes, as a frozen array, e.g. to check a `?lang=` parameter before passing it, since an unknown code throws, or to build a language menu.
+
 ### Fixed
 
 - The time zone menu and button showed each zone's offset in force now, even for a view of another period, so they could disagree with the axis: a view of July 1969 seen in November said "Eastern Time (GMT-5)" while the times and the axis were on GMT-4. They now show the offset in the middle of the view, and change when the view moves across a daylight saving change. This also fixes offsets going stale on a page left open across a change. The zone names stay the ones in use today.

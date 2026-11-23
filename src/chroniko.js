@@ -26,6 +26,14 @@ const SCALES = ['historical', 'clock'];
 
 export { parseDate, parseTime };
 
+/**
+ * The codes the language option takes, e.g. 'en' and 'zh-Hant', in the order
+ * of the README's table. For checking a language that comes from outside the
+ * code (a ?lang= parameter, a saved setting) before passing it, since an
+ * unknown one throws, and for building a language menu.
+ */
+export const languages = Object.freeze(Object.keys(LOCALES));
+
 const PALETTE = ['#4e79a7', '#e15759', '#59a14f', '#f28e2b', '#b07aa1', '#76b7b2', '#edc948', '#9c755f'];
 const MIN_TICK_GAP = 90; // px between axis labels
 const LANE_HEIGHT = 30; // px, matches .ck-event height + spacing in CSS
@@ -49,7 +57,7 @@ const messageCache = new Map();
 
 function messagesFor(language, overrides) {
   if (!Object.hasOwn(LOCALES, language)) {
-    const valid = Object.keys(LOCALES).map((l) => `'${l}'`).join(', ');
+    const valid = languages.map((l) => `'${l}'`).join(', ');
     throw new Error(`Chroniko: language must be one of ${valid}, got ${JSON.stringify(language)}`);
   }
   if (!overrides && messageCache.has(language)) return messageCache.get(language);

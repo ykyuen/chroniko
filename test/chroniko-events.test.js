@@ -6,7 +6,7 @@
 
 import { describe, test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { Chroniko } from '../src/chroniko.js';
+import { Chroniko, languages } from '../src/chroniko.js';
 import { installDom, clickOn } from './support/fake-dom.js';
 
 let dom;
@@ -51,6 +51,13 @@ describe('the constructor', () => {
     assert.throws(() => make({ storyPosition: 'left' }), /storyPosition must be 'below' or 'right', got "left"/);
     assert.throws(() => make({ split: 1 }), /split must be a number between 0 and 1, got 1/);
     assert.throws(() => make({ language: 'xx' }), /language must be one of 'en'.*got "xx"/);
+  });
+
+  test('languages lists every code the language option takes, and only those', () => {
+    assert.deepEqual(languages, ['en', 'zh-Hant', 'zh-Hans', 'yue', 'ja', 'ko', 'fr', 'de', 'it', 'es', 'pt', 'pl', 'nl']);
+    assert.ok(Object.isFrozen(languages));
+    for (const language of languages) assert.equal(make({ language }).root.lang, language);
+    assert.throws(() => make({ language: 'zh-TW' }), new RegExp(`must be one of ${languages.map((l) => `'${l}'`).join(', ')}, got`));
   });
 
   test('fits all events, or shows the start and end options', () => {

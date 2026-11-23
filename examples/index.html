@@ -83,7 +83,7 @@
     </main>
 
     <script type="module">
-      import { Chroniko } from '../src/chroniko.js';
+      import { Chroniko, languages } from '../src/chroniko.js';
       import { events } from './events.js';
       import { categoryLabels, tagLabels } from './labels.js';
 
@@ -92,7 +92,8 @@
       // translates the category and tag labels, but the event data stays English.
       const params = new URLSearchParams(location.search);
       const storyPosition = params.get('story') === 'right' ? 'right' : 'below';
-      const language = params.get('lang') ?? 'en';
+      // An unknown ?lang= falls back to English rather than leaving the page blank.
+      const language = languages.includes(params.get('lang')) ? params.get('lang') : 'en';
 
       // Changing language reloads with the new ?lang; the URL keeps the hash,
       // so the view and selection carry over.
