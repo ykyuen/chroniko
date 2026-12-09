@@ -4,6 +4,8 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-09
+
 ### Fixed
 
 - On a narrow toolbar, as on a phone, the time zone menu kept its full width and pushed the buttons after it out of view: on a 390 px wide screen, the live example lost −, Fit, the dim toggle and the text size toggle. The menu now shrinks and truncates its text, as intended, so every button stays visible.
@@ -195,7 +197,8 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 - Initial release.
 
-[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.9.0...HEAD
+[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.9.1...HEAD
+[0.9.1]: https://github.com/ykyuen/chroniko/compare/0.9.0...0.9.1
 [0.9.0]: https://github.com/ykyuen/chroniko/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/ykyuen/chroniko/compare/0.7.1...0.8.0
 [0.7.1]: https://github.com/ykyuen/chroniko/compare/0.7.0...0.7.1
