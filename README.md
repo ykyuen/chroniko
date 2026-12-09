@@ -338,11 +338,12 @@ Measured with the live example's feed at 20 new events a second, a few hundred o
 | Frame rate | 57–59 fps |
 | Frame time | 16.7 ms median, 16.8 ms at the 95th percentile |
 | Long tasks (over 50 ms) | none in 60 seconds |
-| JavaScript heap after garbage collection | about 6 MB through a 60-second run |
+| JavaScript heap after garbage collection | about 6 MB through a 60-second run; 6.0–7.9 MB through a one-hour run, with no growth (0.9.0, Chromium 159) |
 
 - Following and panning move the lanes, axis and grid together with one CSS transform, so events don't have to be moved one by one as time passes. Events, labels and tooltips are only redrawn when they change.
 - Every event in view has a button, so frame time grows with the number of events in view, not the number kept. To keep a busy feed fast, zoom in, or limit what's kept with `retain` and `maxEvents`.
-- These are one machine's results. A slower device, or many more events in view, will take longer per frame.
+- These are one machine's results. A slower device, or many more events in view, will take longer per frame. On the same laptop with headless Chromium 159, the same setup gives about 50 fps, both for the version measured above and for 0.9.0, so the frame rate also depends on the browser version and on what else the machine is doing.
+- Events that arrive out of order, starting before events already shown, make every row rearrange. With 1 event in 10 arriving up to 2 seconds late, about 40 frames a minute take around 100 ms. If you can, have the source send events in order of their start.
 - An [IANA time zone](#time-zones) costs about the same as local time. Its offsets come from `Intl` and are remembered, so a frame or 5,000 offset-free strings take about as long to work out as in local time.
 
 ### Sharing

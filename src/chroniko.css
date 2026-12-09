@@ -103,12 +103,16 @@
   background: transparent;
 }
 
+/* min-width: 0 lets the controls shrink to the toolbar's width, so a long
+   time zone menu truncates instead of pushing the buttons out of view. */
 .ck-controls {
   display: flex;
   gap: 4px;
+  min-width: 0;
 }
 
 .ck-controls button {
+  flex-shrink: 0;
   min-width: 30px;
   height: 28px;
   padding: 0 8px;
