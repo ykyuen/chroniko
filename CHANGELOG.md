@@ -4,6 +4,12 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-10
+
+### Security
+
+- Updated two build tools with security fixes: `cross-spawn` 7.1.2 (command and argument injection on Windows) and `terser` 5.51.4 (an input source map's sources could leak). Both are only used to build `dist/`, which is unchanged, so the library itself is the same as 0.9.1.
+
 ## [0.9.1] - 2026-12-09
 
 ### Fixed
@@ -197,7 +203,8 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 - Initial release.
 
-[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.9.1...HEAD
+[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.9.2...HEAD
+[0.9.2]: https://github.com/ykyuen/chroniko/compare/0.9.1...0.9.2
 [0.9.1]: https://github.com/ykyuen/chroniko/compare/0.9.0...0.9.1
 [0.9.0]: https://github.com/ykyuen/chroniko/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/ykyuen/chroniko/compare/0.7.1...0.8.0
