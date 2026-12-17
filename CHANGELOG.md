@@ -4,6 +4,16 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-17
+
+### Security
+
+- Fixed a security issue in a build tool: `css-what` is now 8.1.0, forced by an `overrides` entry in `package.json` because `svgo` still requires 7.x. 7.x could emit raw CSS delimiters from a selector, so CSS could be injected through it. `css-what` is only used to build `dist/`, which is byte-for-byte unchanged, so the library itself is the same as 0.9.2.
+
+### Changed
+
+- Updated the dev dependencies: `webpack` 5.113.0, `webpack-cli` 7.3.3 and other build tools within their allowed ranges, including `semver` 7.8.6, which fixes a slow regular expression in range parsing. `webpack-cli` no longer needs `cross-spawn` or `import-local`, so about 25 fewer packages are installed. `dist/` is unchanged.
+
 ## [0.9.2] - 2026-12-10
 
 ### Security
@@ -203,7 +213,8 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 - Initial release.
 
-[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.9.2...HEAD
+[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.9.3...HEAD
+[0.9.3]: https://github.com/ykyuen/chroniko/compare/0.9.2...0.9.3
 [0.9.2]: https://github.com/ykyuen/chroniko/compare/0.9.1...0.9.2
 [0.9.1]: https://github.com/ykyuen/chroniko/compare/0.9.0...0.9.1
 [0.9.0]: https://github.com/ykyuen/chroniko/compare/0.8.0...0.9.0
