@@ -45,6 +45,9 @@
     "webpack-cli": "^7.2.3",
     "webpack-remove-empty-scripts": "^1.1.1"
   },
+  "overrides": {
+    "css-what": "^8.1.0"
+  },
   "files": [
     "dist",
     "CHANGELOG.md"
