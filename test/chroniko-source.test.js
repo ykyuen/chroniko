@@ -1,5 +1,5 @@
 // The source option on the Chroniko class: a function that feeds the
-// timeline through { add, update, remove } and may return a cleanup that
+// timeline through { add, update, remove, events } and may return a cleanup that
 // destroy() calls. Runs on the stand-in browser (see support/fake-dom.js).
 
 import { describe, test, beforeEach } from 'node:test';
@@ -19,7 +19,7 @@ const titles = (timeline) => timeline.items.map((it) => it.event.title);
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 describe('source', () => {
-  test('is called once with add, update and remove', () => {
+  test('is called once with add, update, remove and events', () => {
     const calls = [];
     const timeline = timelineWith((api) => {
       calls.push(Object.keys(api));
@@ -28,7 +28,7 @@ describe('source', () => {
       api.update('a', { title: 'A2' });
       api.remove('b');
     });
-    assert.deepEqual(calls, [['add', 'update', 'remove']]);
+    assert.deepEqual(calls, [['add', 'update', 'remove', 'events']]);
     assert.deepEqual(titles(timeline), ['A2', 'C']);
   });
 
@@ -73,6 +73,24 @@ describe('source', () => {
     assert.equal(api.add({ title: 'Late', start: 1000 }), undefined);
     assert.doesNotThrow(() => api.update('nope', {}));
     assert.deepEqual(titles(timeline), []);
+    assert.deepEqual(api.events(), []);
+  });
+
+  test('events() is getEvents(), so a source can find its running events', (t) => {
+    let api;
+    const timeline = timelineWith((a) => {
+      api = a;
+      api.add([
+        { id: 'build', title: 'Build', start: 1000, running: true },
+        { id: 'deploy', title: 'Deploy', start: 2000, end: 3000 },
+        { title: 'Test', start: 2500, running: true, category: 'ci' },
+      ]);
+    });
+    t.after(() => timeline.destroy()); // stops the running events' timer, even if an assertion fails
+    assert.deepEqual(api.events(), timeline.getEvents());
+    assert.deepEqual(api.events().filter((e) => e.running).map((e) => e.id), ['build', 'ci-2']);
+    api.update('build', { running: false, end: 4000 });
+    assert.deepEqual(api.events().filter((e) => e.running).map((e) => e.id), ['ci-2']);
   });
 
   test('an async source may resolve to its cleanup', async () => {

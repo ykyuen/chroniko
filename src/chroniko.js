@@ -115,6 +115,21 @@ function shown(input) {
   return input instanceof Date ? input.toISOString() : input;
 }
 
+// A copy of an event as given, for getEvents(): its id filled in when it was
+// generated, and fields an updateEvent patch set to undefined left out. Arrays
+// (tags) and Dates are copied too, since they are the nested values Chroniko
+// reads again on updateEvent and setEvents; other objects an app puts in its
+// events are shared. Not structuredClone, which throws on a function or a DOM
+// node in any event and turns class instances into plain objects.
+function copyEvent(event, id) {
+  const copy = event.id == null ? { id } : {};
+  for (const [key, value] of Object.entries(event)) {
+    if (value === undefined || (key === 'id' && value == null)) continue;
+    copy[key] = Array.isArray(value) ? [...value] : value instanceof Date ? new Date(value) : value;
+  }
+  return copy;
+}
+
 // Id for an event without one: its category, lowercased with whitespace runs
 // turned into hyphens, then its position in the input array, e.g.
 // "olympic-game-3". Events without a category use "event", e.g. "event-3".
@@ -307,16 +322,22 @@ export class Chroniko {
     this._building = false;
   }
 
-  // Call the source option with { add, update, remove }. A function it
-  // returns, or a Promise resolves to, is its cleanup, called once by
+  // Call the source option with { add, update, remove, events }. A function
+  // it returns, or a Promise resolves to, is its cleanup, called once by
   // destroy(); one that resolves after destroy() is called at once. Anything
   // else is ignored, e.g. the ids from `(api) => api.add(events)`. Calls the
   // source makes after destroy() are ignored, so a message arriving late
-  // doesn't throw. A source that throws removes the timeline, and the error
-  // passes through.
+  // doesn't throw: events() then returns [], so that
+  // `api.events().filter(...)` in a late handler doesn't throw either. A
+  // source that throws removes the timeline, and the error passes through.
   _startSource(source) {
     const live = (fn) => (...args) => (this._destroyed ? undefined : fn.apply(this, args));
-    const api = { add: live(this.addEvents), update: live(this.updateEvent), remove: live(this.removeEvents) };
+    const api = {
+      add: live(this.addEvents),
+      update: live(this.updateEvent),
+      remove: live(this.removeEvents),
+      events: () => (this._destroyed ? [] : this.getEvents()),
+    };
     let result;
     try {
       result = source(api);
@@ -432,6 +453,24 @@ export class Chroniko {
     this._measureLabels([item]);
     if (!this._keepLane(old, item)) this._layoutScale = null;
     this._dataChanged(this.selected.has(id));
+  }
+
+  /**
+   * Every event, in time order (events with the same start in the order they
+   * were added), including those of hidden categories. Each is a copy of the
+   * event as given, with updateEvent patches applied and a generated id filled
+   * in, so setEvents(getEvents()) gives the same timeline; see copyEvent for
+   * how deep the copies go. Changing a copy changes nothing on the timeline.
+   */
+  getEvents() {
+    return this.items.map((it) => copyEvent(it.event, it.id));
+  }
+
+  /** A copy of one event, as in getEvents(), or undefined for an unknown id. */
+  getEvent(id) {
+    id = String(id);
+    const item = this.items.find((it) => it.id === id);
+    return item && copyEvent(item.event, item.id);
   }
 
   /** Remove one event or an array of events by id. Unknown ids are ignored. */

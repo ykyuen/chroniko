@@ -4,6 +4,11 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ## [Unreleased]
 
+### Added
+
+- `getEvents()` returns every event in time order, and `getEvent(id)` one event, as copies of the events as given. `updateEvent` patches are applied and generated ids filled in, so `setEvents(timeline.getEvents())` gives the same timeline. `tags` arrays and `Date`s are copied too, so changing a copy changes nothing on the timeline.
+- Sources get `api.events()`, the same as `getEvents()`. A source can find its running events after a reconnect with `api.events().filter((e) => e.running)` instead of keeping track of ids itself. After `destroy()` it returns `[]`.
+
 ### Changed
 
 - `package.json` now declares `"engines": { "node": ">=20.19.0" }`. Building `dist/` needs Node 20.19 or later, because the build tools forced by the `overrides` entries (`css-what` 8, `css-select` 7, `domutils` 4) only ship as ES modules. The library itself runs in the browser and is unchanged.

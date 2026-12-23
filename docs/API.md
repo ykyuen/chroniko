@@ -5,6 +5,9 @@ This page covers everything Chroniko exports: the `Chroniko` class, its options 
 > [!NOTE]
 > New features by version:
 >
+> - **0.10.0**
+>   - [`getEvents`](#getevents) and [`getEvent`](#geteventid).
+>   - `events()` in a [source](#sources)'s `api`.
 > - **0.9.0**
 >   - The [`categoryOrder`](#options) option, and a [legend order](#legend-order) that no longer changes as events are added or removed.
 >   - The [`languages`](#languages) export.
@@ -41,7 +44,7 @@ This page covers everything Chroniko exports: the `Chroniko` class, its options 
 - [Dates](#dates)
 - [Live mode](#live-mode)
 - [Methods](#methods)
-  - [Events](#events): [`setEvents`](#seteventsevents), [`addEvents`](#addeventsevents), [`updateEvent`](#updateeventid-patch), [`removeEvents`](#removeeventsids)
+  - [Events](#events): [`setEvents`](#seteventsevents), [`addEvents`](#addeventsevents), [`updateEvent`](#updateeventid-patch), [`removeEvents`](#removeeventsids), [`getEvents`](#getevents), [`getEvent`](#geteventid)
   - [View](#view): [`zoomTo`](#zoomtostart-end), [`zoomBy`](#zoombyfactor-ratio), [`panBy`](#panbypx), [`fit`](#fit), [`reveal`](#revealid)
   - [Time zone](#time-zone): [`setTimeZone`](#settimezonetimezone), [`getTimeZone`](#gettimezone)
   - [Following](#following): [`follow`](#followon), [`isFollowing`](#isfollowing)
@@ -169,7 +172,7 @@ So a live legend doesn't reshuffle under the pointer. Before 0.9.0, the legend w
 | `url`         | `string`              | no       | An `http(s)` link shown on the event's card. |
 | `color`       | `string`              | no       | A CSS color. It overrides the category color for this event only. |
 
-Chroniko keeps a reference to the event objects you pass in, and returns them again from [`getSelection()`](#getselection) and `onSelectionChange`. Don't change an event object directly: use [`updateEvent()`](#updateeventid-patch) instead.
+Chroniko keeps a reference to the event objects you pass in, and returns them again from [`getSelection()`](#getselection) and `onSelectionChange`. Don't change an event object directly: use [`updateEvent()`](#updateeventid-patch) instead. [`getEvents()`](#getevents) and [`getEvent()`](#geteventid) return copies instead.
 
 ### Generated ids
 
@@ -300,12 +303,13 @@ The `source` option is called once, at the end of the constructor, with:
 | `add(events)` | [`addEvents(events)`](#addeventsevents), including its return value and errors |
 | `update(id, patch)` | [`updateEvent(id, patch)`](#updateeventid-patch) |
 | `remove(ids)` | [`removeEvents(ids)`](#removeeventsids) |
+| `events()` | [`getEvents()`](#getevents). *Since 0.10.0.* |
 
 - **Cleanup:** a function the source returns, or a Promise resolves to, is called once by [`destroy()`](#destroy), or straight away if it resolves after `destroy()`. Any other return value is ignored.
-- After `destroy()`, `api` calls do nothing and return `undefined`.
+- After `destroy()`, `api` calls do nothing and return `undefined`, except `events()`, which returns `[]`, so a message arriving late doesn't throw.
 - If the source throws, the timeline is removed and the constructor throws that error.
 - Chroniko has no transport of its own. The [README](../README.md#sources) has WebSocket and polling examples.
-- Chroniko doesn't know when a source's connection drops. After a reconnect, the source should get the current state, close or remove the running events that have ended (a lost end leaves a running bar growing for as long as the page is open), and add only the events it doesn't have, since `add` throws on an existing id. See [Reconnecting](../README.md#reconnecting) in the README.
+- Chroniko doesn't know when a source's connection drops. After a reconnect, the source should get the current state, close or remove the running events that have ended (a lost end leaves a running bar growing for as long as the page is open), and add only the events it doesn't have, since `add` throws on an existing id. `api.events()` gives the events the timeline has, e.g. `api.events().filter((e) => e.running)` for the running ones. See [Reconnecting](../README.md#reconnecting) in the README.
 
 ## Methods
 
@@ -385,6 +389,31 @@ Removes one event or several. *Since 0.4.0.*
 
 - Removed events are dropped from the selection. If that changes the selection, `onSelectionChange` is called.
 - The view doesn't change. The timeline may rearrange its rows, but the legend keeps its order; see [Legend order](#legend-order).
+
+#### `getEvents()`
+
+**Returns:** `object[]`, every event on the timeline, in time order, including those in hidden categories. Events with the same start come in the order they were added. *Since 0.10.0.*
+
+```js
+const json = JSON.stringify(timeline.getEvents());
+const running = timeline.getEvents().filter((e) => e.running);
+```
+
+- Each event is a **copy** of the [event object](#event-object) as you gave it, with these changes:
+  - [`updateEvent`](#updateeventid-patch) patches are applied, and fields a patch set to `undefined` are left out.
+  - A [generated id](#generated-ids) is filled in. Given ids are kept as given, so `7` stays a number.
+- So `setEvents(timeline.getEvents())` gives the same timeline. Events [retention](#retention) dropped aren't included.
+- Changing a copy changes nothing on the timeline. Its `tags` array and `Date`s are copied too. Other objects you put in an event, such as `{ meta: { host: 'web-3' } }`, are shared, so don't change them in place.
+- Dates come back as given: a string stays a string, with its precision. On the clock scale, a string without `Z` or an offset is read in the [time zone](#time-zones) in use when events are set. So after a zone change, `setEvents(getEvents())` moves those events. [`parseTime(e.start).value`](#parsetimeinput) gives an instant in epoch ms, but it reads such strings in local time, whatever the timeline's zone. To avoid both, give clock dates as numbers, `Date`s, or strings with `Z` or an offset.
+- The copies aren't the same objects as those from [`getSelection()`](#getselection), which returns your own event objects.
+
+#### `getEvent(id)`
+
+| Parameter | Type               | Description |
+| --------- | ------------------ | ----------- |
+| `id`      | `string \| number` | The event's id. |
+
+**Returns:** `object | undefined`, a copy of the event, as in [`getEvents()`](#getevents), or `undefined` if no event has that id. *Since 0.10.0.*
 
 > [!TIP]
 > `addEvents`, `updateEvent` and `removeEvents` don't redraw everything straight away. The legend, tag bar and story are redrawn once per animation frame, however many calls you make, so adding many events one at a time is cheap.

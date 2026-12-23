@@ -279,6 +279,115 @@ describe('removeEvents', () => {
   });
 });
 
+describe('getEvents and getEvent', () => {
+  // What the timeline shows of each event, after a frame lays out the lanes.
+  const shown = (timeline) => {
+    dom.frame();
+    return timeline.items.map((it) => ({
+      id: it.id, title: it.event.title, from: it.from, to: it.to, category: it.category,
+      tags: it.tags, color: it.color, lane: it.lane,
+    }));
+  };
+
+  test('returns every event in time order, as given, with generated ids filled in', () => {
+    const timeline = make();
+    assert.deepEqual(timeline.getEvents(), [
+      { id: 'hyw', title: "Hundred Years' War", start: '1337', end: '1453', category: 'war', tags: ['France', 'England'] },
+      { id: 'plague', title: 'Black Death', start: '1347', end: '1351', category: 'disease', tags: ['France'] },
+      { id: 'science-2', title: 'Printing press', start: '1440', category: 'science' },
+      { id: 'war-0', title: 'Fall of Constantinople', start: '1453-05-29', category: 'war', tags: ['Byzantium'] },
+    ]);
+    assert.deepEqual(new Chroniko(dom.container).getEvents(), []);
+  });
+
+  test('keeps given ids and dates as they were given', () => {
+    const timeline = make({ events: [{ id: 7, title: 'Seven', start: 1453.41 }, { id: null, title: 'Null', start: -221 }] });
+    assert.deepEqual(timeline.getEvents(), [
+      { id: 'event-1', title: 'Null', start: -221 },
+      { id: 7, title: 'Seven', start: 1453.41 },
+    ]);
+  });
+
+  test('includes events of hidden categories', () => {
+    const timeline = make();
+    timeline.setState({ hidden: ['war'] });
+    assert.deepEqual(timeline.getEvents().map((e) => e.id), ['hyw', 'plague', 'science-2', 'war-0']);
+  });
+
+  test('round-trips through setEvents, with generated ids', () => {
+    const timeline = make();
+    const before = shown(timeline);
+    timeline.setEvents(timeline.getEvents());
+    assert.deepEqual(shown(timeline), before);
+  });
+
+  test('applies updateEvent patches, leaving out removed fields', () => {
+    const timeline = make();
+    timeline.updateEvent('plague', { end: '1353', tags: undefined, description: 'Pandemic' });
+    timeline.updateEvent('war-0', { title: 'Fall' });
+    const events = timeline.getEvents();
+    assert.deepEqual(events[1], { id: 'plague', title: 'Black Death', start: '1347', end: '1353', category: 'disease', description: 'Pandemic' });
+    assert.ok(!Object.hasOwn(events[1], 'tags'));
+    assert.deepEqual(events[3], { id: 'war-0', title: 'Fall', start: '1453-05-29', category: 'war', tags: ['Byzantium'] });
+  });
+
+  test('returns copies: changing one, or its tags, changes nothing', () => {
+    const given = events();
+    const timeline = make({ events: given });
+    const [hyw] = timeline.getEvents();
+    hyw.title = 'Changed';
+    hyw.tags.push('Scotland');
+    assert.deepEqual(given[1].tags, ['France', 'England']);
+    assert.equal(timeline.getEvents()[0].title, "Hundred Years' War");
+    // updateEvent reads the stored event again; it must not see the change.
+    timeline.updateEvent('hyw', { description: 'Long' });
+    assert.deepEqual(timeline.getEvent('hyw').tags, ['France', 'England']);
+    assert.notEqual(timeline.getEvent('hyw'), timeline.getEvent('hyw'));
+  });
+
+  test('shares the objects an app adds to its events', () => {
+    const meta = { source: 'wiki' };
+    const timeline = make({ events: [{ id: 'a', title: 'A', start: 1500, meta }] });
+    assert.equal(timeline.getEvent('a').meta, meta);
+  });
+
+  test('getEvent finds one event by id, as a string or a number', () => {
+    const timeline = make({ events: [...events(), { id: 7, title: 'Seven', start: 1500 }] });
+    assert.deepEqual(timeline.getEvent('plague'), { id: 'plague', title: 'Black Death', start: '1347', end: '1351', category: 'disease', tags: ['France'] });
+    assert.deepEqual(timeline.getEvent('science-2'), { id: 'science-2', title: 'Printing press', start: '1440', category: 'science' });
+    assert.deepEqual(timeline.getEvent(7), { id: 7, title: 'Seven', start: 1500 });
+    assert.deepEqual(timeline.getEvent('7'), { id: 7, title: 'Seven', start: 1500 });
+    assert.equal(timeline.getEvent('nobody'), undefined);
+  });
+
+  test('round-trips on the clock scale, with Dates copied and running events kept', (t) => {
+    const start = new Date(Date.UTC(2026, 11, 23, 9, 0));
+    const timeline = new Chroniko(dom.container, {
+      timeScale: 'clock',
+      timeZone: 'UTC',
+      events: [
+        { title: 'Deploy', start, end: '2026-12-23T09:05:00Z', category: 'deploy' },
+        { id: 'job', title: 'Job', start: '2026-12-23T09:02', running: true, category: 'job' },
+        { title: 'Alert', start: Date.UTC(2026, 11, 23, 9, 3), category: 'alert' },
+      ],
+    });
+    t.after(() => timeline.destroy()); // stops the running event's timer, even if an assertion fails
+    const copies = timeline.getEvents();
+    assert.deepEqual(copies.map((e) => e.id), ['deploy-0', 'job', 'alert-2']);
+    assert.ok(copies[0].start instanceof Date && copies[0].start !== start);
+    assert.equal(copies[0].start.getTime(), start.getTime());
+    copies[0].start.setUTCHours(0);
+    assert.equal(timeline.getEvent('deploy-0').start.getTime(), start.getTime());
+    assert.deepEqual(copies[1], { id: 'job', title: 'Job', start: '2026-12-23T09:02', running: true, category: 'job' });
+
+    // A running event's bar runs to now, which moves between the two reads.
+    const settled = (list) => list.map(({ to, ...rest }) => (rest.id === 'job' ? rest : { ...rest, to }));
+    const before = settled(shown(timeline));
+    timeline.setEvents(timeline.getEvents());
+    assert.deepEqual(settled(shown(timeline)), before);
+  });
+});
+
 // The categories' order in this.categories, which the legend draws.
 describe('legend order', () => {
   const legend = (timeline) => [...timeline.legendEl.innerHTML.matchAll(/data-category="([^"]*)"/g)].map((m) => m[1]);
