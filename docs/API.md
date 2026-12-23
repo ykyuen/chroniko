@@ -356,7 +356,7 @@ timeline.reveal(id);
 ```
 
 - The view and the selection don't change.
-- Events that start later than all existing events go into the rows already shown, so nothing moves. An earlier event makes the timeline rearrange its rows.
+- Events that start later than all existing events go into the rows already shown, so nothing moves. An earlier event, such as one arriving late in a live feed, can move only the events that start at or after it to other rows, as if they had all arrived in time order. *Before 0.10.0*, it rearranged every row.
 - Added events [flash](#new-events) once.
 - A new category goes last in the legend; see [Legend order](#legend-order).
 

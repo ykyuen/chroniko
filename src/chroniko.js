@@ -440,15 +440,17 @@ export class Chroniko {
       for (const it of added) it.addedAt = at;
     }
     // Events arriving in time order can be packed into the existing lanes;
-    // anything earlier needs the whole layout redone.
+    // an earlier one repacks the events from its start on.
     const appended = !this.items.length || !added.length || added[0].from >= this.items.at(-1).from;
     for (const it of added) this._insert(it);
     this._rankCategories(added);
     this._assignColors(added);
     this._itemsChanged();
     this._measureLabels(added);
-    if (appended && this._layoutScale != null) this._pack(added);
-    else this._layoutScale = null;
+    if (this._layoutScale != null) {
+      if (appended) this._pack(added);
+      else this._repackFrom(added[0].from);
+    }
     this._dataChanged(false);
     this._evict();
     return added.map((it) => it.id);
@@ -1709,6 +1711,8 @@ export class Chroniko {
   // Pack items, in start order and all starting no earlier than those already
   // packed, into the lanes at the current layout scale. Packing events that
   // arrive in time order this way gives the same lanes as a full _layout().
+  // Each event keeps the end its lane had just before it went in
+  // (-Infinity if it opened the lane), so _repackFrom can rewind the lanes.
   _pack(items) {
     const scale = this._layoutScale;
     const laneEnds = this._laneEnds;
@@ -1720,13 +1724,62 @@ export class Chroniko {
       const left = this._packedLeft(it, scale);
       const right = this._packedRight(it, scale);
       let lane = laneEnds.findIndex((end) => end <= left);
-      if (lane < 0) lane = laneEnds.push(right) - 1;
-      else laneEnds[lane] = right;
+      if (lane < 0) {
+        it.laneEndBefore = -Infinity;
+        lane = laneEnds.push(right) - 1;
+      } else {
+        it.laneEndBefore = laneEnds[lane];
+        laneEnds[lane] = right;
+      }
       it.lane = lane;
       it.packedRight = right;
       this._laneLast[lane] = it;
     }
     this._laneCount = laneEnds.length;
+  }
+
+  // Pack again the events starting at or after from, for events that arrive
+  // late, instead of every event. Packing is greedy in start order, so an
+  // event's lane depends only on the events packed before it: those starting
+  // earlier keep their lanes, and only this tail can change. The lanes are
+  // rewound to where they were before the tail: a lane's end goes back to
+  // the end it had before its first event in the tail, which is the
+  // smallest laneEndBefore there (ends only grow along a lane; the smallest
+  // also covers events with the same start that updateEvent put in another
+  // order). Lanes the tail opened are dropped; they come after all others,
+  // since lanes open in packing order. Then the tail is packed again, so the
+  // result is the same as packing every event, at the cost of the tail.
+  // The last event of a rewound lane is no longer known, so until the tail
+  // packs into it, _keepLane can't give back that lane's space; nothing
+  // overlaps either way.
+  _repackFrom(from) {
+    const items = this.items;
+    let lo = 0;
+    let hi = items.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (items[mid].from < from) lo = mid + 1;
+      else hi = mid;
+    }
+    const tail = items.slice(lo);
+    const before = new Map();
+    for (const it of tail) {
+      // Events just added have no lane yet; hidden ones have none.
+      if (!(it.lane >= 0)) continue;
+      const end = before.get(it.lane);
+      if (end === undefined || it.laneEndBefore < end) before.set(it.lane, it.laneEndBefore);
+    }
+    let lanes = this._laneEnds.length;
+    for (const [lane, end] of before) {
+      if (end === -Infinity) lanes = Math.min(lanes, lane);
+      else {
+        this._laneEnds[lane] = end;
+        this._laneLast[lane] = undefined;
+      }
+    }
+    this._laneEnds.length = lanes;
+    this._laneLast.length = lanes;
+    this._pack(tail);
   }
 
   _isHidden(item) {
@@ -1765,6 +1818,7 @@ export class Chroniko {
     if (!(right <= old.packedRight)) return false;
     item.lane = old.lane;
     item.packedRight = right;
+    item.laneEndBefore = old.laneEndBefore;
     if (this._laneLast[old.lane] === old) {
       this._laneLast[old.lane] = item;
       this._laneEnds[old.lane] = right;
