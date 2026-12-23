@@ -4,6 +4,8 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-23
+
 ### Added
 
 - `getEvents()` returns every event in time order, and `getEvent(id)` one event, as copies of the events as given. `updateEvent` patches are applied and generated ids filled in, so `setEvents(timeline.getEvents())` gives the same timeline. `tags` arrays and `Date`s are copied too, so changing a copy changes nothing on the timeline.
@@ -231,7 +233,8 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 - Initial release.
 
-[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.9.4...HEAD
+[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.10.0...HEAD
+[0.10.0]: https://github.com/ykyuen/chroniko/compare/0.9.4...0.10.0
 [0.9.4]: https://github.com/ykyuen/chroniko/compare/0.9.3...0.9.4
 [0.9.3]: https://github.com/ykyuen/chroniko/compare/0.9.2...0.9.3
 [0.9.2]: https://github.com/ykyuen/chroniko/compare/0.9.1...0.9.2
