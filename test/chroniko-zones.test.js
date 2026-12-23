@@ -656,3 +656,96 @@ describe('the time zone menu', () => {
     assert.equal(timeline.zoneToggleEl.getAttribute('aria-label'), 'Local time (time zone). Switch to Eastern Time (GMT-4)');
   });
 });
+
+// timeZoneLabels names zones in the toolbar control the app's way. The events
+// are in November, so New York and Toronto are on GMT-5 in the view.
+describe('the timeZoneLabels option', () => {
+  const options = (timeline) => [...timeline.zoneToggleEl.innerHTML.matchAll(/<option value="([^"]*)"( selected)?>([^<]*)<\/option>/g)].map((m) => [m[1], m[3]]);
+
+  test('replaces the name in the menu, keeping an IANA zone offset', () => {
+    const timeline = clock({
+      timeZones: ['local', 'UTC', 'Asia/Tokyo', 'America/New_York'],
+      timeZoneLabels: { local: 'Office', UTC: 'Server time', 'Asia/Tokyo': 'Venue time' },
+    });
+    assert.deepEqual(options(timeline), [
+      ['local', 'Office'],
+      ['UTC', 'Server time'],
+      ['Asia/Tokyo', 'Venue time (GMT+9)'],
+      ['America/New_York', 'Eastern Time (GMT-5)'],
+    ]);
+  });
+
+  test('labels a zone named by an alias, either way round', () => {
+    const byAlias = clock({ timeZones: ['local', 'UTC', 'America/New_York'], timeZoneLabels: { 'US/Eastern': 'HQ' } });
+    assert.deepEqual(options(byAlias).at(-1), ['America/New_York', 'HQ (GMT-5)']);
+    const ofAlias = clock({ timeZones: ['local', 'UTC', 'US/Eastern'], timeZoneLabels: { 'America/New_York': 'HQ' } });
+    assert.deepEqual(options(ofAlias).at(-1), ['US/Eastern', 'HQ (GMT-5)']);
+  });
+
+  test('a labelled zone is shown as labelled, and others with its name get no place', () => {
+    const timeline = clock({
+      timeZone: 'America/New_York',
+      timeZones: ['America/New_York', 'America/Toronto', 'UTC'],
+      timeZoneLabels: { 'America/Toronto': 'Branch' },
+    });
+    assert.deepEqual(options(timeline).map(([, text]) => text), ['Eastern Time (GMT-5)', 'Branch (GMT-5)', 'UTC']);
+  });
+
+  test('the offset follows the view, and the axis keeps showing only the offset', () => {
+    const timeline = clock({
+      timeZone: 'America/New_York',
+      timeZones: ['America/New_York', 'America/Chicago', 'UTC'],
+      timeZoneLabels: { 'America/New_York': 'HQ' },
+    });
+    timeline.zoomTo(utc('1969-07-20T12:00Z'), utc('1969-07-21T12:00Z'));
+    dom.frame();
+    assert.equal(timeline.zoneEl.textContent, 'GMT-4');
+    assert.deepEqual(options(timeline)[0], ['America/New_York', 'HQ (GMT-4)']);
+  });
+
+  test('labels the two-zone toggle and its accessible label', () => {
+    const timeline = clock({ timeZones: ['local', 'Asia/Tokyo'], timeZoneLabels: { local: 'Office', 'Asia/Tokyo': 'Venue time' } });
+    assert.equal(timeline.zoneToggleEl.textContent, 'Office');
+    assert.equal(timeline.zoneToggleEl.getAttribute('aria-label'), 'Office (time zone). Switch to Venue time (GMT+9)');
+    clickToggle(timeline);
+    assert.equal(timeline.zoneToggleEl.textContent, 'Venue time (GMT+9)');
+  });
+
+  test('labels a zone in use that is not listed, and wins over uiText.localTime', () => {
+    const timeline = clock({
+      timeZones: ['local', 'UTC', 'Asia/Tokyo'],
+      timeZoneLabels: { 'Asia/Kolkata': 'Studio', local: 'Office' },
+      uiText: { localTime: 'Your time' },
+    });
+    assert.equal(options(timeline)[0][1], 'Office');
+    timeline.setTimeZone('Asia/Kolkata');
+    assert.deepEqual(options(timeline).at(-1), ['Asia/Kolkata', 'Studio (GMT+5:30)']);
+  });
+
+  test('without a timeZones control, changes nothing', () => {
+    const timeline = clock({ timeZone: 'Asia/Tokyo', timeZoneLabels: { 'Asia/Tokyo': 'Venue time' } });
+    assert.equal(timeline.zoneToggleEl, null);
+    dom.frame();
+    assert.equal(timeline.zoneEl.textContent, 'GMT+9');
+  });
+
+  test('throws for a bad option', () => {
+    assert.throws(() => new Chroniko(dom.container, { timeZoneLabels: { UTC: 'Server' } }), {
+      message: "Chroniko: timeZoneLabels needs timeScale: 'clock'; historical dates have no time of day",
+    });
+    for (const bad of [['UTC'], 'UTC']) {
+      assert.throws(() => clock({ timeZoneLabels: bad }), /timeZoneLabels must be an object of time zone → label/);
+    }
+    assert.throws(() => clock({ timeZoneLabels: { UTC: '' } }), {
+      message: 'Chroniko: timeZoneLabels has an empty or non-string label for "UTC": ""',
+    });
+    assert.throws(() => clock({ timeZoneLabels: { UTC: 7 } }), /non-string label for "UTC": 7/);
+    assert.throws(() => clock({ timeZoneLabels: { 'Mars/Olympus': 'Base' } }), {
+      message: `Chroniko: timeZoneLabels has "Mars/Olympus", which isn't 'local', 'UTC' or an IANA time zone such as 'Asia/Tokyo'`,
+    });
+    assert.throws(() => clock({ timeZoneLabels: { 'US/Eastern': 'HQ', 'America/New_York': 'Office' } }), {
+      message: 'Chroniko: timeZoneLabels has "US/Eastern" and "America/New_York", which are the same time zone',
+    });
+    assert.throws(() => clock({ timeZoneLabels: { UTC: 'Server', 'Etc/UTC': 'Logs' } }), /has "UTC" and "Etc\/UTC", which are the same/);
+  });
+});

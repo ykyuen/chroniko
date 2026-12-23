@@ -8,6 +8,7 @@ This page covers everything Chroniko exports: the `Chroniko` class, its options 
 > - **0.10.0**
 >   - [`getEvents`](#getevents) and [`getEvent`](#geteventid).
 >   - `events()` in a [source](#sources)'s `api`.
+>   - The [`timeZoneLabels`](#options) option, to name [time zones](#time-zones) in the toolbar.
 > - **0.9.0**
 >   - The [`categoryOrder`](#options) option, and a [legend order](#legend-order) that no longer changes as events are added or removed.
 >   - The [`languages`](#languages) export.
@@ -124,6 +125,7 @@ Every option is optional.
 | `timeScale`         | `'historical' \| 'clock'` | `'historical'` | How dates are read and shown. See [Dates](#dates). Any other value throws. |
 | `timeZone`          | `string`             | `'local'` | Clock scale only. The zone times are shown in, and offset-free strings read in: `'local'`, `'UTC'` or an IANA name such as `'Asia/Tokyo'` (*since 0.8.0*). See [Time zones](#time-zones). |
 | `timeZones`         | `string[]`           | —       | Clock scale only. Two or more zones for the viewer to switch between: two give a toolbar button, e.g. `['local', 'UTC']`, and three or more a menu (*since 0.8.0*). No control when omitted. Two names for the same zone throw. |
+| `timeZoneLabels`    | `object`             | —       | Clock scale only. Zone → the text the `timeZones` control shows for it, e.g. `{ 'Asia/Tokyo': 'Venue time' }`. An IANA zone keeps its offset: "Venue time (GMT+9)". See [Time zones](#time-zones). *Since 0.10.0.* |
 | `onTimeZoneChange`  | `(timeZone: string) => void` | — | Called when the time zone changes. See [Callbacks](#callbacks). |
 | `follow`            | `boolean`            | —       | Clock scale only. Start [following now](#following-now) (`true`) or not (`false`). Either value adds the **● Live** toolbar button. *Since 0.7.0.* |
 | `onFollowChange`    | `(following: boolean) => void` | — | Called when following starts or stops. See [Callbacks](#callbacks). *Since 0.7.0.* |
@@ -240,6 +242,11 @@ On the clock scale, times are shown in one zone at a time:
 - Set the zone with the `timeZone` option or [`setTimeZone()`](#settimezonetimezone). With two `timeZones`, a toolbar button shows the zone in use and switches to the other one. With three or more, a menu (`<select class="ck-zone-toggle ck-zone-select">`) lists them, labelled by the `timeZone` UI string. A zone in use that isn't listed has an option of its own while it's in use; an alias of a listed zone selects that zone.
 - IANA names are checked with `Intl.DateTimeFormat`, so a name it doesn't recognise throws. An alias (`'US/Eastern'`) keeps the name given, with Intl's capitalisation if it only differs in case (`'asia/tokyo'` becomes `'Asia/Tokyo'`); that name is what `getTimeZone()`, `getState()`, `ck-tz` and `onTimeZoneChange` give. Names Intl reads as UTC (`'Etc/UTC'`, `'GMT'`) are `'UTC'`.
 - An IANA zone's toolbar text is Intl's generic name in the timeline's `language`, the same all year, with the zone's offset in the middle of the view, so a view of July shows "Eastern Time (GMT-4)" even in November, as the axis does. The control is updated when the middle of the view crosses a daylight saving change, and on each zone change. The name is the one Intl gives today, since its names for the past can differ. *Before 0.9.0*, the offset was the one in force when the control was last updated. Zones in the list with the same name also get their city, e.g. "Eastern Time, Toronto (GMT-5)"; a zone Intl has no name for, such as `'Etc/GMT+9'`, shows only its offset.
+- `timeZoneLabels` replaces a zone's toolbar text with your own, e.g. `{ 'Asia/Tokyo': 'Venue time', local: 'Office' }`. *Since 0.10.0.*
+  - An IANA zone keeps its offset, which follows the view as above: "Venue time (GMT+9)". `'local'` and `'UTC'` show only the label, and a label for `'local'` wins over the `localTime` UI string.
+  - Keys are read as `timeZone` reads them, so an alias labels its zone too: `'US/Eastern'` labels `'America/New_York'`. A key that isn't a zone, two keys for the same zone, or a label that isn't a non-empty string throws.
+  - A zone can be labelled without being in `timeZones`, for when it's in use through `setTimeZone()` or the URL. Labels are shown as given, never with a city added.
+  - The axis label keeps showing only the offset, and `getTimeZone()`, `getState()`, `ck-tz` and `onTimeZoneChange` keep using the zone's name.
 - Changing the zone moves no event and keeps the view. Only the axis, the story and the tooltips change.
 - A string without `Z` or an offset is read in the zone in use when it's added (by the `events` option, `setEvents`, `addEvents`, or an `updateEvent` patch that contains that date), and keeps that instant when the zone changes. For example, `"2026-11-04"` added in local time in Hong Kong stays at 16:00 UTC on 3 November, and so starts at that time after switching to UTC. A date-only value shown in a zone other than the one it was read in gets its time in tooltips and the story, e.g. "3 Nov 2026, 16:00", and a date-only `end` shows the instant the range stops, e.g. "4 Nov 2026, 16:00". `start`, `end`, `zoomTo` and `setState` read such strings in the zone in use too.
 - The exported [date helpers](#date-helpers) always use local time.

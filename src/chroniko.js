@@ -144,6 +144,32 @@ function sameZone(a, b) {
   return a === b || (a.id != null && a.id === b.id);
 }
 
+// The timeZoneLabels option as [{ zone, label }], checked: keys are zones as
+// timeZone takes them, matched later with sameZone so an alias labels its
+// zone too, and two keys for one zone throw, as in timeZones.
+function zoneLabels(labels) {
+  if (typeof labels !== 'object' || labels === null || Array.isArray(labels)) {
+    throw new Error(`Chroniko: timeZoneLabels must be an object of time zone → label, got ${JSON.stringify(labels)}`);
+  }
+  const list = Object.entries(labels).map(([name, label]) => {
+    if (typeof label !== 'string' || !label.trim()) {
+      throw new Error(`Chroniko: timeZoneLabels has an empty or non-string label for ${JSON.stringify(name)}: ${JSON.stringify(label)}`);
+    }
+    try {
+      return { zone: zoneNamed(name), name, label };
+    } catch {
+      throw new Error(`Chroniko: timeZoneLabels has ${JSON.stringify(name)}, which isn't 'local', 'UTC' or an IANA time zone such as 'Asia/Tokyo'`);
+    }
+  });
+  for (const [i, { zone, name }] of list.entries()) {
+    const first = list.find((l) => sameZone(l.zone, zone));
+    if (first !== list[i]) {
+      throw new Error(`Chroniko: timeZoneLabels has ${JSON.stringify(first.name)} and ${JSON.stringify(name)}, which are the same time zone`);
+    }
+  }
+  return list;
+}
+
 // The URL hash as an ordered map of raw (still encoded) key → value; a part
 // without "=" (e.g. a plain "#section" anchor) maps to null and is kept.
 function hashParams() {
@@ -188,6 +214,9 @@ export class Chroniko {
    *                                    e.g. ['local', 'UTC'] for a toggle button. Three or more give a menu
    *                                    (<select>). IANA zones are shown by Intl's name in the language, with
    *                                    their offset. No control when omitted. Two names for the same zone throw.
+   * @param {object} [options.timeZoneLabels] Clock scale only: zone → text the timeZones control shows instead
+   *                                    of Intl's name (or localTime, or "UTC"), e.g. { 'Asia/Tokyo': 'Venue
+   *                                    time' }. IANA zones keep their offset: "Venue time (GMT+9)".
    * @param {Function} [options.onTimeZoneChange] Called with the new time zone's name when it changes.
    * @param {boolean} [options.follow] Clock scale only: start following now (true) or not (false), which
    *                                    keeps now near the view's right edge as time passes. Panning stops it;
@@ -238,7 +267,7 @@ export class Chroniko {
     if (!SCALES.includes(timeScale)) {
       throw new Error(`Chroniko: timeScale must be 'historical' or 'clock', got ${JSON.stringify(timeScale)}`);
     }
-    for (const [key, value] of [['timeZone', timeZone], ['timeZones', timeZones]]) {
+    for (const [key, value] of [['timeZone', timeZone], ['timeZones', timeZones], ['timeZoneLabels', this.options.timeZoneLabels]]) {
       if (timeScale === 'historical' && value != null) {
         throw new Error(`Chroniko: ${key} needs timeScale: 'clock'; historical dates have no time of day`);
       }
@@ -279,6 +308,7 @@ export class Chroniko {
       }
       this._zones = zones;
     }
+    if (this.options.timeZoneLabels != null) this._zoneLabels = zoneLabels(this.options.timeZoneLabels);
     if (storyPosition !== 'below' && storyPosition !== 'right') {
       throw new Error(`Chroniko: storyPosition must be 'below' or 'right', got ${JSON.stringify(storyPosition)}`);
     }
@@ -1139,20 +1169,31 @@ export class Chroniko {
   // does. One offset, not the axis's range across a DST change, to keep the
   // menu narrow. The name is today's: Intl's names for the past can differ
   // ("New York Time" before 1970), and the menu shouldn't change with them.
+  // A timeZoneLabels label replaces the name, so an IANA zone keeps only its
+  // offset ("Venue time (GMT+9)"), and local time and UTC show the label.
+  // Labels are shown as given, never with a place added.
   _zoneChoices(at = this._zoneInstant()) {
     const zones = this._zoneList();
     const now = Date.now();
-    const names = zones.map((zone) => zone.displayName?.(this.options.language, now));
+    const labels = zones.map((zone) => this._zoneLabel(zone));
+    const names = zones.map((zone, i) => (labels[i] ? undefined : zone.displayName?.(this.options.language, now)));
     return zones.map((zone, i) => {
-      if (zone.name === 'local') return { zone, text: this.m.localTime };
-      if (!zone.id) return { zone, text: zone.name }; // UTC
+      const label = labels[i];
+      if (zone.name === 'local') return { zone, text: label ?? this.m.localTime };
+      if (!zone.id) return { zone, text: label ?? zone.name }; // UTC
       const offset = zone.offsetLabel(at);
+      if (label) return { zone, text: `${label} (${offset})` };
       const name = names[i];
       if (!name) return { zone, text: offset };
       const place = zone.name.split('/').pop().replaceAll('_', ' ');
       const shared = names.filter((n) => n === name).length > 1;
       return { zone, text: shared ? `${name}, ${place} (${offset})` : `${name} (${offset})` };
     });
+  }
+
+  // The timeZoneLabels label for a zone, also when named by an alias.
+  _zoneLabel(zone) {
+    return this._zoneLabels?.find((l) => sameZone(l.zone, zone))?.label;
   }
 
   _zoneList() {

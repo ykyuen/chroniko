@@ -14,7 +14,8 @@ export default {
   dimUnselected: 'Dim unselected events',
   largerText: 'Larger text',
   // The timeZones control shows the zone in use: localTime, "UTC" as is, or
-  // an IANA zone's name from Intl. With two zones it's a toggle button:
+  // an IANA zone's name from Intl, unless the app's timeZoneLabels name it.
+  // With two zones it's a toggle button:
   // switchTimeZone() is its tooltip and accessible label, and gets plain
   // text (not escaped). It must contain the shown zone, best at the start, so
   // speech input can find the button by what it shows. With three or more

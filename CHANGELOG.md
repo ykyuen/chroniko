@@ -8,6 +8,7 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 - `getEvents()` returns every event in time order, and `getEvent(id)` one event, as copies of the events as given. `updateEvent` patches are applied and generated ids filled in, so `setEvents(timeline.getEvents())` gives the same timeline. `tags` arrays and `Date`s are copied too, so changing a copy changes nothing on the timeline.
 - Sources get `api.events()`, the same as `getEvents()`. A source can find its running events after a reconnect with `api.events().filter((e) => e.running)` instead of keeping track of ids itself. After `destroy()` it returns `[]`.
+- A `timeZoneLabels` option names zones in the time zone button and menu, e.g. `{ 'Asia/Tokyo': 'Venue time' }` shows "Venue time (GMT+9)". An alias labels its zone too, `'local'` and `'UTC'` can be relabelled, and the axis keeps showing the offset.
 
 ### Changed
 
