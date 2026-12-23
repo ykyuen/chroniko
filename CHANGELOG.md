@@ -4,9 +4,11 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-23
+
 ### Security
 
-- Fixed a high-severity issue in a build tool: `domutils` is now 4.1.2. `css-select` is forced to 7.0.0, which uses the fixed `domutils`, by an `overrides` entry in `package.json` because `svgo` still requires 6.x. `domutils` 3.x could use excessive CPU or overflow the call stack on deeply nested documents. It is only used to build `dist/`, which is byte-for-byte unchanged.
+- Fixed a high-severity issue in a build tool: `domutils` is now 4.1.2. `css-select` is forced to 7.0.0, which uses the fixed `domutils`, by an `overrides` entry in `package.json` because `svgo` still requires 6.x. `domutils` 3.x could use excessive CPU or overflow the call stack on deeply nested documents. It is only used to build `dist/`, which is byte-for-byte unchanged, so the library itself is the same as 0.9.3.
 
 ## [0.9.3] - 2026-12-17
 
@@ -217,7 +219,8 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 - Initial release.
 
-[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.9.3...HEAD
+[Unreleased]: https://github.com/ykyuen/chroniko/compare/0.9.4...HEAD
+[0.9.4]: https://github.com/ykyuen/chroniko/compare/0.9.3...0.9.4
 [0.9.3]: https://github.com/ykyuen/chroniko/compare/0.9.2...0.9.3
 [0.9.2]: https://github.com/ykyuen/chroniko/compare/0.9.1...0.9.2
 [0.9.1]: https://github.com/ykyuen/chroniko/compare/0.9.0...0.9.1
