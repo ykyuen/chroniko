@@ -4,6 +4,9 @@
   "description": "Render events on a single zoomable time axis, from historical dates across millennia to deploys and incidents timed to the second. Plain HTML, CSS and JavaScript, no dependencies.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "main": "./dist/chroniko.min.js",
   "exports": {
     ".": "./dist/chroniko.min.js",

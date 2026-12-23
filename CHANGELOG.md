@@ -4,6 +4,10 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ## [Unreleased]
 
+### Changed
+
+- `package.json` now declares `"engines": { "node": ">=20.19.0" }`. Building `dist/` needs Node 20.19 or later, because the build tools forced by the `overrides` entries (`css-what` 8, `css-select` 7, `domutils` 4) only ship as ES modules. The library itself runs in the browser and is unchanged.
+
 ## [0.9.4] - 2026-12-23
 
 ### Security
