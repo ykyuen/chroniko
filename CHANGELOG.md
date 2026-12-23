@@ -13,6 +13,7 @@ All notable changes to Chroniko are documented in this file. The format is based
 ### Changed
 
 - An event added with a start before the latest event, such as one arriving late in a live feed, no longer packs every event into lanes again: only the events starting at or after it are repacked, and they get the same lanes as a full repack would give. Before, with 5,000 events and 1 in 10 arriving up to 2 s late, every late arrival repacked all of them (about 40 tasks a minute of 90–145 ms in Chromium). In a Node timing of the same feed (`scripts/bench-late-arrivals.js`), late arrivals now cost the same as in-order ones.
+- `examples/live.html` finds the running events to remove after a reset with `api.events()`, instead of keeping its own set of running ids. The README has a new "Reading events" section with JSON and CSV export, and its "Reconnecting" section shows a resync using `api.events()`.
 - `package.json` now declares `"engines": { "node": ">=20.19.0" }`. Building `dist/` needs Node 20.19 or later, because the build tools forced by the `overrides` entries (`css-what` 8, `css-select` 7, `domutils` 4) only ship as ES modules. The library itself runs in the browser and is unchanged.
 
 ## [0.9.4] - 2026-12-23

@@ -94,6 +94,7 @@ Ids must be unique. If two events end up with the same id, whether given or gene
 | `timeScale`         | `'historical' \| 'clock'` | no  | `'historical'` | `'historical'` for years, months and days, BCE included. `'clock'` for timelines measured in days, hours, minutes and seconds. See [Historical time scale](#historical-time-scale) and [Clock time scale](#clock-time-scale). |
 | `timeZone`          | `string`             | no       | `'local'` | Clock scale only: the zone times are shown in, and offset-free strings read in: `'local'`, `'UTC'` or an IANA name such as `'Asia/Tokyo'`. See [Time zones](#time-zones). |
 | `timeZones`         | `string[]`           | no       | N/A     | Clock scale only: the zones the viewer can switch between, e.g. `['local', 'UTC']` for a toolbar button, or three or more for a menu. No control when omitted. See [Time zones](#time-zones). |
+| `timeZoneLabels`    | `object`             | no       | N/A     | Clock scale only: zone → the text the time zone control shows, e.g. `{ 'Asia/Tokyo': 'Venue time' }`. See [Time zones](#time-zones). |
 | `onTimeZoneChange`  | `function(timeZone)` | no       | N/A     | Called with the new zone's name when the time zone changes. |
 | `follow`            | `boolean`            | no       | N/A     | Clock scale only: start following the current time (`true`) or not (`false`). Either value adds a **● Live** toolbar button. See [Following now](#following-now). |
 | `onFollowChange`    | `function(following)` | no      | N/A     | Called with `true` or `false` when following starts or stops. |
@@ -119,7 +120,7 @@ Ids must be unique. If two events end up with the same id, whether given or gene
 
 ### Methods
 
-`setEvents(events)`, `addEvents(events)`, `updateEvent(id, patch)`, `removeEvents(ids)`, `zoomTo(start, end)`, `zoomBy(factor)`, `panBy(px)`, `fit()`, `select(id)`, `deselect(id)`, `toggle(id)`, `clearSelection()`, `getSelection()`, `reveal(id)`, `setTimeZone(timeZone)`, `getTimeZone()`, `follow(on)`, `isFollowing()`, `getState()`, `setState(state)`, `destroy()`.
+`setEvents(events)`, `addEvents(events)`, `updateEvent(id, patch)`, `removeEvents(ids)`, `getEvents()`, `getEvent(id)`, `zoomTo(start, end)`, `zoomBy(factor)`, `panBy(px)`, `fit()`, `select(id)`, `deselect(id)`, `toggle(id)`, `clearSelection()`, `getSelection()`, `reveal(id)`, `setTimeZone(timeZone)`, `getTimeZone()`, `follow(on)`, `isFollowing()`, `getState()`, `setState(state)`, `destroy()`.
 
 See the [API reference](docs/API.md) for every method's parameters, return value and errors.
 
@@ -141,9 +142,46 @@ timeline.removeEvents(id);
 - `updateEvent(id, patch)` merges `patch` into the event, e.g. `{ end: '1945-09-02' }`; a field set to `undefined` is removed. It throws if there is no event with that id, if the patch changes the id (remove the event and add it again instead), or if the result is invalid, and then leaves the event as it was.
 - `removeEvents(ids)` takes one id or an array; unknown ids are ignored. Removed events leave the selection, and `onSelectionChange` is called if the selection changed.
 - The view doesn't move, and selected events stay selected. Call `fit()` to show everything again.
-- Events added later than all others keep the lanes of those already shown. So does an update that keeps the event's start and takes no more room than before, such as closing a [running event](#running-events) or shortening a title. An earlier event, any other update, or a removal rearranges the lanes.
+- Events added later than all others keep the lanes of those already shown. So does an update that keeps the event's start and takes no more room than before, such as closing a [running event](#running-events) or shortening a title. An earlier event can move only the events that start at or after it, as if they had all arrived in order. Any other update, or a removal, rearranges the lanes.
 - **Legend order:** the legend lists the `categoryOrder` categories first, then the others in order of their first event in time. After `setEvents`, a category keeps its place: one that `addEvents` or `updateEvent` brings in goes after those already shown, even if its event is earlier, and removing events, or [`retain`](#retention) dropping them, never moves the others. So a live legend doesn't reshuffle under the pointer. `setEvents` works the order out again from the events' times. For categories with a natural order, such as severities or magnitudes, list them in `categoryOrder`.
 - The legend, tag bar and story are redrawn once per animation frame, however many calls were made in it, so adding events one at a time is cheap.
+
+### Reading events
+
+`getEvents()` returns every event, in time order, and `getEvent(id)` one event, or `undefined`:
+
+```js
+timeline.getEvents();               // [{ id: 'hyw', title: "Hundred Years' War", start: '1337', end: '1453', … }, …]
+timeline.getEvent('hyw');           // { id: 'hyw', title: "Hundred Years' War", … }
+timeline.setEvents(timeline.getEvents());  // the same timeline
+```
+
+- **They're copies** of the events as you gave them, with `updateEvent` patches applied and [generated ids](#event-ids) filled in, so changing one changes nothing on the timeline. Their `tags` arrays and `Date`s are copied too; other objects you put in an event are shared, so don't change those.
+- **Dates come back as given**, e.g. `'1453-05-29'` stays a string at day precision. On the clock scale, an offset-free string is read again in the [time zone](#time-zones) in use when you pass it back to `setEvents`, so after a zone change those events move. Epoch ms, `Date`s and strings with an offset don't.
+- Events in hidden categories are included. Events that [retention](#retention) dropped are not.
+
+Chroniko has no export of its own, but a few lines turn the events into a file:
+
+```js
+// JSON
+const json = JSON.stringify(timeline.getEvents(), null, 2);
+
+// CSV, with Dates as ISO strings and tags joined by "|"
+const fields = ['id', 'title', 'start', 'end', 'category', 'tags'];
+const cell = (v) => {
+  const text = v == null ? '' : v instanceof Date ? v.toISOString() : Array.isArray(v) ? v.join('|') : String(v);
+  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+};
+const csv = [fields.join(','), ...timeline.getEvents().map((e) => fields.map((f) => cell(e[f])).join(','))].join('\n');
+
+// Download either one
+const download = (text, name, type) => {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+download(csv, 'timeline.csv', 'text/csv');
+```
 
 ### Historical time scale
 
@@ -212,6 +250,7 @@ timeline.getTimeZone();          // 'Asia/Tokyo'
 
 - **The toolbar control** shows the zone in use. With two zones in `timeZones` it's a button that switches to the other; with three or more, a menu. A zone in use that isn't listed, set by `setTimeZone` or a [shared link](#sharing), joins the menu while it's in use. Without `timeZones` there is no control, but `setTimeZone` still works.
 - **Zone names come from the browser,** in the timeline's [language](#languages), with the offset in force in the middle of the view, like the axis: "Japan Standard Time (GMT+9)", or "日本標準時 (GMT+9)" in Japanese. The name stays the same all year ("Eastern Time", not "Eastern Daylight Time"), and the offset changes as the view moves across a daylight saving change, so a view of July shows "Eastern Time (GMT-4)" even in November. Two zones with the same name get their city too, e.g. "Eastern Time, Toronto (GMT-5)", and a zone the browser has no name for shows only its offset, e.g. "GMT-9" for `'Etc/GMT+9'`. `'local'` and `'UTC'` show as "Local time" and "UTC".
+- **Your own names:** `timeZoneLabels` replaces a zone's name in the control, e.g. `{ 'Asia/Tokyo': 'Venue time', local: 'Office' }` shows "Venue time (GMT+9)" and "Office". IANA zones keep their offset; `'local'` and `'UTC'` show only the label. An alias labels its zone too, and the axis keeps showing the offset.
 - **IANA names** are checked by the browser's `Intl`, so a name it doesn't know throws. Aliases such as `'US/Eastern'` work, and keep the name you gave in `getTimeZone()`, `getState()`, the URL and `onTimeZoneChange`; the capitalisation is corrected (`'asia/tokyo'` becomes `'Asia/Tokyo'`). Names the browser reads as UTC, such as `'Etc/UTC'`, are `'UTC'`. Listing two names for the same zone in `timeZones` throws.
 - **Daylight saving changes** follow the zone, wherever the viewer is: a day with a change is 23 or 25 hours wide on the axis, also in zones that change by half an hour.
 - **Switching zones moves no event** and keeps the view. The axis, the story and the tooltips are labelled again in the new zone, and `onTimeZoneChange` is called.
@@ -283,7 +322,7 @@ Running events are never dropped, since they haven't ended, so closing one never
 
 #### Sources
 
-`source(api)` is called once, at the end of the constructor, after the view (and any [shared link](#sharing)) is set. `api` is `{ add, update, remove }`: [`addEvents`](#updating-events), `updateEvent` and `removeEvents`. Chroniko has no transport of its own, so the source can use anything:
+`source(api)` is called once, at the end of the constructor, after the view (and any [shared link](#sharing)) is set. `api` is `{ add, update, remove, events }`: [`addEvents`](#updating-events), `updateEvent`, `removeEvents` and [`getEvents`](#reading-events). Chroniko has no transport of its own, so the source can use anything:
 
 ```js
 // WebSocket: messages like { op: 'add', event } or { op: 'update', id, patch }
@@ -312,7 +351,7 @@ source: (api) => {
 ```
 
 - A function the source returns, or an `async` source resolves to, is called by `destroy()`, once. Anything else it returns is ignored.
-- Calls made through `api` after `destroy()` are ignored, so a message arriving late doesn't throw. Errors from `api` calls, such as a bad event, are thrown to the source as usual.
+- Calls made through `api` after `destroy()` are ignored, so a message arriving late doesn't throw; `api.events()` then returns `[]`. Errors from `api` calls, such as a bad event, are thrown to the source as usual.
 - If the source itself throws, the timeline is removed and the error passes through the constructor.
 - To combine several streams, open them all in one source, and return one cleanup that closes them all. Their events share one set of ids.
 - `npm start` serves a demo stream at `/events`; see [`scripts/serve.js`](scripts/serve.js) and [`examples/live.html`](examples/live.html).
@@ -324,10 +363,25 @@ Chroniko can't tell when a source's connection drops, so it's up to the source t
 After reconnecting, a source should:
 
 1. **Get the current state** from its server, such as the events from the last few minutes and those still running.
-2. **Close or remove the running events that have ended:** `api.update(id, { end, running: false })` if the server knows the end, otherwise `api.remove(id)`. The source has to remember which events it added as running; Chroniko doesn't list them.
+2. **Close or remove the running events that have ended:** `api.update(id, { end, running: false })` if the server knows the end, otherwise `api.remove(id)`. `api.events().filter((e) => e.running)` lists the running events the timeline has.
 3. **Add only the events it doesn't have.** `api.add` throws on an id that's already there, so skip those, or pass them to `api.update` if they may have changed.
 
-Server-Sent Events reconnect by themselves, and the `Last-Event-ID` header lets a server send what was missed, if it keeps that long. The demo server keeps a page's feed for a minute after it disconnects. After that it starts a new feed, which begins with a `reset` message, and [`examples/live.html`](examples/live.html) then removes the running events whose ends won't come.
+```js
+// After reconnecting: `current` is the server's state, such as the last
+// few minutes' events and those still running.
+function resync(api, current) {
+  const byId = new Map(current.map((e) => [String(e.id), e]));
+  for (const e of api.events().filter((e) => e.running)) {
+    const now = byId.get(String(e.id));
+    if (!now) api.remove(e.id);  // the server no longer knows it
+    else if (!now.running) api.update(e.id, { end: now.end, running: false });
+  }
+  const have = new Set(api.events().map((e) => String(e.id)));
+  api.add(current.filter((e) => !have.has(String(e.id))));
+}
+```
+
+Server-Sent Events reconnect by themselves, and the `Last-Event-ID` header lets a server send what was missed, if it keeps that long. The demo server keeps a page's feed for a minute after it disconnects. After that it starts a new feed, which begins with a `reset` message, and [`examples/live.html`](examples/live.html) then removes the running events whose ends won't come, found with `api.events()`.
 
 #### Performance
 
@@ -343,7 +397,7 @@ Measured with the live example's feed at 20 new events a second, a few hundred o
 - Following and panning move the lanes, axis and grid together with one CSS transform, so events don't have to be moved one by one as time passes. Events, labels and tooltips are only redrawn when they change.
 - Every event in view has a button, so frame time grows with the number of events in view, not the number kept. To keep a busy feed fast, zoom in, or limit what's kept with `retain` and `maxEvents`.
 - These are one machine's results. A slower device, or many more events in view, will take longer per frame. On the same laptop with headless Chromium 159, the same setup gives about 50 fps, both for the version measured above and for 0.9.0, so the frame rate also depends on the browser version and on what else the machine is doing.
-- Events that arrive out of order, starting before events already shown, make every row rearrange. With 1 event in 10 arriving up to 2 seconds late, about 40 frames a minute take around 100 ms. If you can, have the source send events in order of their start.
+- Events that arrive out of order, starting before events already shown, rearrange only the rows of the events from their start on. With 1 event in 10 arriving up to 2 seconds late, a minute has 0 or 1 long tasks, the same as a feed in order (Chromium 161, same laptop). *Before 0.10.0*, every row was rearranged, and about 40 frames a minute took 80–105 ms.
 - An [IANA time zone](#time-zones) costs about the same as local time. Its offsets come from `Intl` and are remembered, so a frame or 5,000 offset-free strings take about as long to work out as in local time.
 
 ### Sharing

@@ -68,8 +68,8 @@
       // running event whose end was lost would grow forever. The server
       // queues what it sends while the page is away, for a minute. After
       // longer, it starts a new feed, which begins with a "reset" message;
-      // the page then removes the running events it still has, since their
-      // ends won't come. A real backend would send its current state instead,
+      // the page then removes the running events it still has (api.events()
+      // lists them), since their ends won't come. A real backend would send its current state instead,
       // and the page would close the events that have ended and add only the
       // ones it doesn't have (add throws on an id it already has).
       function fromServer(api) {
@@ -77,7 +77,6 @@
         let source = null;
         let local = null;
         let connected = false;
-        const running = new Set(); // ids added running and not yet closed
         const connect = () => {
           source?.close();
           source = new EventSource(`/events?client=${client}&rate=${rate()}`);
@@ -86,17 +85,11 @@
             via = 'streamed from /events';
           });
           source.addEventListener('reset', () => {
-            api.remove([...running]);
-            running.clear();
+            api.remove(api.events().filter((e) => e.running).map((e) => e.id));
           });
-          source.addEventListener('add', (e) => {
-            const event = JSON.parse(e.data);
-            if (event.running) running.add(event.id);
-            api.add(event);
-          });
+          source.addEventListener('add', (e) => api.add(JSON.parse(e.data)));
           source.addEventListener('update', (e) => {
             const { id, patch } = JSON.parse(e.data);
-            if (patch.running === false) running.delete(id);
             api.update(id, patch);
           });
           // A stream that never opened, and that the browser gave up on.
