@@ -4,6 +4,10 @@ All notable changes to Chroniko are documented in this file. The format is based
 
 ## [Unreleased]
 
+### Security
+
+- Fixed a high-severity issue in a build tool: `domutils` is now 4.1.2. `css-select` is forced to 7.0.0, which uses the fixed `domutils`, by an `overrides` entry in `package.json` because `svgo` still requires 6.x. `domutils` 3.x could use excessive CPU or overflow the call stack on deeply nested documents. It is only used to build `dist/`, which is byte-for-byte unchanged.
+
 ## [0.9.3] - 2026-12-17
 
 ### Security
